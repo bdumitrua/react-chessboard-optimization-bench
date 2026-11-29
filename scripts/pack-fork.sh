@@ -36,7 +36,8 @@ printf '[3/5] Building the library\n'
 corepack pnpm build
 
 printf '[4/5] Packing the library\n'
-archive=$(npm pack --ignore-scripts --pack-destination "$work_dir")
+# npm still prints the prepare hook output before the archive name, which comes last.
+archive=$(npm pack --ignore-scripts --pack-destination "$work_dir" | tail -n 1)
 
 printf '[5/5] Writing vendor/%s.tgz\n' "$name"
 mkdir -p -- "$repo_dir/vendor"
