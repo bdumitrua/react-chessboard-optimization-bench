@@ -8,12 +8,13 @@ import {
   REPEATS,
   SCENARIOS,
   type BenchFrame,
-  type BenchRow,
+  type BenchResults,
   type BenchScenario,
   type BenchTrial,
   type BoardSize,
   dragPositionFor,
   framesFor,
+  mergeRow,
   runBenchmark,
 } from './bench.ts';
 import { afterPaint, measurePaints } from './paint.ts';
@@ -29,11 +30,10 @@ export function useBoardBench() {
   const stopRequest = useRef<AbortController | null>(null);
   const [board, setBoard] = useState<Board | null>(null);
   const [frame, setFrame] = useState<BenchFrame | null>(null);
-  const [rows, setRows] = useState<BenchRow[]>([]);
+  const [results, setResults] = useState<BenchResults>({ 8: [], 16: [] });
   const [error, setError] = useState<string | null>(null);
   const [runState, setRunState] = useState<RunState>('idle');
   const [size, setSize] = useState<BoardSize>(8);
-  const [runSize, setRunSize] = useState<BoardSize>(8);
   const [selected, setSelected] = useState<readonly BenchScenario[]>(SCENARIOS);
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'error'>('idle');
   const isRunning = runState === 'running' || runState === 'stopping';
@@ -96,16 +96,14 @@ export function useBoardBench() {
   async function start() {
     const controller = new AbortController();
     stopRequest.current = controller;
-    setRows([]);
     setError(null);
     setCopyStatus('idle');
-    setRunSize(size);
     setRunState('running');
     if (root.current) root.current.scrollIntoView({ block: 'center', behavior: 'instant' });
     const failure = await runBenchmark(
       selected,
       (trial) => measure(trial, size, controller.signal),
-      (row) => setRows((current) => [...current, row]),
+      (row) => setResults((current) => ({ ...current, [size]: mergeRow(current[size], row) })),
       size,
     );
     stopRequest.current = null;
@@ -131,7 +129,7 @@ export function useBoardBench() {
 
   async function copyReport() {
     try {
-      await copyText(boardBenchReport(rows, runSize));
+      await copyText(boardBenchReport(results));
       setCopyStatus('copied');
     } catch {
       setCopyStatus('error');
@@ -140,7 +138,7 @@ export function useBoardBench() {
 
   const runStatus = (() => {
     if (runState === 'stopping') return 'Stopping…';
-    if (runState === 'stopped') return 'Stopped. Results show only the scenarios that finished.';
+    if (runState === 'stopped') return 'Stopped. Scenarios that did not finish keep their earlier results.';
     if (runState === 'running' && board) {
       return `${board.size}×${board.size} · ${board.scenario} · ${VARIANT_LABELS[board.variant]} · Repeat ${board.repeat} of ${REPEATS}`;
     }
@@ -152,11 +150,11 @@ export function useBoardBench() {
     : '';
 
   return {
-    root, board, frame, rows, runSize, isRunning, start, stop, selected, toggleScenario, size, setSize, copyStatus,
+    root, board, frame, results, isRunning, start, stop, selected, toggleScenario, size, setSize, copyStatus,
     copyReport, runStatus, parentCounter,
     canRun: !isRunning && selected.length > 0,
     canStop: runState === 'running',
-    canCopy: !isRunning && rows.length > 0,
-    missingLongFrames: rows.some(({ longFrames }) => longFrames === null),
+    canCopy: !isRunning && (results[8].length > 0 || results[16].length > 0),
+    missingLongFrames: [...results[8], ...results[16]].some(({ longFrames }) => longFrames === null),
   };
 }

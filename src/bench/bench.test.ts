@@ -6,6 +6,7 @@ import {
   DRAG_REPEATS,
   dragPositionFor,
   framesFor,
+  mergeRow,
   runBenchmark,
   summarizeTimes,
   type BenchRow,
@@ -262,15 +263,60 @@ describe('board benchmark', () => {
       },
       { scenario: 'S1', variant: 'drag', work: { median: 0.01, p95: 1, max: 3 }, frameMedian: 16.6, longFrames: 2 },
     ];
+    const large: BenchRow[] = [
+      { scenario: 'S5', variant: 'handlers', work: { median: 1, p95: 2, max: 3 }, frameMedian: 16, longFrames: 0 },
+    ];
 
-    const [markdown, json, tail] = boardBenchReport(rows, 16).split('```');
-    if (json === undefined) throw new Error('The report is missing its JSON block.');
-    expect(markdown?.split('\n')[0]).toBe('Board size: 16×16');
+    const [markdown, json, tail] = boardBenchReport({ 8: rows, 16: large }).split('```');
+    if (json === undefined || markdown === undefined) throw new Error('The report is missing its JSON block.');
+    expect(markdown.split('\n')[0]).toBe('Board size: 8×8');
     expect(markdown).toContain('| S1 | stock | 3.25 | 10.00 | 21.00 | 18.18 | 0 |');
     expect(markdown).toContain('| S1 | optimized | 2.00 | 4.78 | 18.00 | 17.00 | N/A |');
     expect(markdown).toContain('| S1 | drag | 0.01 | 1.00 | 3.00 | 16.60 | 2 |');
+    expect(markdown).toContain('Board size: 16×16');
+    expect(markdown).toContain('| S5 | handlers | 1.00 | 2.00 | 3.00 | 16.00 | 0 |');
     expect(json).toMatch(/^json\n/);
-    expect(JSON.parse(json.slice(5))).toEqual({ boardSize: 16, rows });
+    expect(JSON.parse(json.slice(5))).toEqual({
+      results: [
+        { boardSize: 8, rows },
+        { boardSize: 16, rows: large },
+      ],
+    });
     expect(tail).toBe('\n');
+  });
+
+  it('leaves a board size without results out of the report', () => {
+    const large: BenchRow[] = [
+      { scenario: 'S2', variant: 'stock', work: { median: 1, p95: 1, max: 1 }, frameMedian: 16, longFrames: 0 },
+    ];
+    const report = boardBenchReport({ 8: [], 16: large });
+    expect(report.split('\n')[0]).toBe('Board size: 16×16');
+    expect(report).not.toContain('8×8');
+  });
+
+  it('replaces only the rerun scenario and build, keeping scenario and build order', () => {
+    const row = (scenario: BenchRow['scenario'], variant: BenchRow['variant'], median: number): BenchRow => ({
+      scenario,
+      variant,
+      work: { median, p95: median, max: median },
+      frameMedian: 16,
+      longFrames: 0,
+    });
+    const rows = [row('S1', 'stock', 1), row('S1', 'handlers', 2), row('S5', 'stock', 3), row('S5', 'handlers', 4)];
+
+    expect(mergeRow(rows, row('S5', 'stock', 9))).toEqual([
+      row('S1', 'stock', 1),
+      row('S1', 'handlers', 2),
+      row('S5', 'stock', 9),
+      row('S5', 'handlers', 4),
+    ]);
+    expect(mergeRow(rows, row('S3', 'optimized', 7))).toEqual([
+      row('S1', 'stock', 1),
+      row('S1', 'handlers', 2),
+      row('S3', 'optimized', 7),
+      row('S5', 'stock', 3),
+      row('S5', 'handlers', 4),
+    ]);
+    expect(mergeRow([], row('S2', 'drag', 5))).toEqual([row('S2', 'drag', 5)]);
   });
 });

@@ -89,6 +89,18 @@ export function framesFor(scenario: Exclude<BenchScenario, 'S5'>, size: BoardSiz
   }));
 }
 
+export type BenchResults = Record<BoardSize, BenchRow[]>;
+
+function rowOrder({ scenario, variant }: BenchRow): number {
+  return SCENARIOS.indexOf(scenario) * VARIANTS.length + VARIANTS.indexOf(variant);
+}
+
+/** A finished scenario replaces only its own rows, so results of earlier runs stay in the table. */
+export function mergeRow(rows: readonly BenchRow[], row: BenchRow): BenchRow[] {
+  const others = rows.filter(({ scenario, variant }) => scenario !== row.scenario || variant !== row.variant);
+  return [...others, row].sort((first, second) => rowOrder(first) - rowOrder(second));
+}
+
 export function summarizeTimes(times: readonly number[]): Summary {
   const sorted = [...times].sort((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);

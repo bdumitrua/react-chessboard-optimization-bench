@@ -14,7 +14,7 @@ const SCENARIO_LABELS: Record<BenchScenario, string> = {
 
 export default function BoardBenchView() {
   const {
-    root, board, frame, rows, runSize, isRunning, start, stop, selected, toggleScenario, size, setSize, copyStatus,
+    root, board, frame, results, isRunning, start, stop, selected, toggleScenario, size, setSize, copyStatus,
     copyReport, runStatus, parentCounter, canRun, canStop, canCopy, missingLongFrames,
   } = useBoardBench();
 
@@ -84,7 +84,9 @@ export default function BoardBenchView() {
           </div>
         </div>
       </div>
-      {rows.length > 0 && <BoardBenchResults rows={rows} size={runSize} />}
+      {BOARD_SIZES.filter((value) => results[value].length > 0).map((value) => (
+        <BoardBenchResults key={value} rows={results[value]} size={value} />
+      ))}
       {missingLongFrames && (
         <p className="device">This browser does not report long animation frames.</p>
       )}

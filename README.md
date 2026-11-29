@@ -38,7 +38,7 @@ Use the production build for all performance comparisons. For development, `npm 
 
 The 8×8 browser benchmark runs S1 through S5 across all four builds. The 16×16 benchmark compares `stock` and `handlers` to show how costs scale with the number of squares. S1 replays the game in all four quadrants, S4 visits all 16 ranks and files, and S2, S3, and S5 keep the same scripted inputs.
 
-The browser benchmark runs each scenario three times per build. It rotates the build order on each repeat and pools the step times from the three repeats. **Copy report** copies the board size and results as Markdown and JSON. It contains no browser or device details; add whatever you want to share by hand.
+The browser benchmark runs each scenario three times per build. It rotates the build order on each repeat and pools the step times from the three repeats. A finished scenario replaces only its own rows, so you can rerun one scenario and keep the rest. 8×8 and 16×16 results are kept in separate tables. **Copy report** copies the results of both board sizes as Markdown and JSON. It contains no browser or device details; add whatever you want to share by hand.
 
 ## Measurements
 

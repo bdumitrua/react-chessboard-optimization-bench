@@ -1,4 +1,4 @@
-import type { BenchRow, BenchVariant, BoardSize } from './bench.ts';
+import { BOARD_SIZES, type BenchResults, type BenchRow, type BenchVariant } from './bench.ts';
 
 export const VARIANT_LABELS: Record<BenchVariant, string> = {
   stock: 'Stock',
@@ -29,17 +29,23 @@ export function resultCells(row: BenchRow): [string, string, string, string, str
   ];
 }
 
-export function boardBenchReport(rows: readonly BenchRow[], boardSize: BoardSize): string {
+export function boardBenchReport(results: BenchResults): string {
   const tableRow = (cells: string[]) => `| ${cells.join(' | ')} |`;
+  const sections = BOARD_SIZES.filter((size) => results[size].length > 0).map((boardSize) => ({
+    boardSize,
+    rows: results[boardSize],
+  }));
   return [
-    `Board size: ${boardSize}×${boardSize}`,
-    '',
-    tableRow(RESULT_COLUMNS),
-    tableRow(RESULT_COLUMNS.map(() => '---')),
-    ...rows.map((row) => tableRow(resultCells(row))),
-    '',
+    ...sections.flatMap(({ boardSize, rows }) => [
+      `Board size: ${boardSize}×${boardSize}`,
+      '',
+      tableRow(RESULT_COLUMNS),
+      tableRow(RESULT_COLUMNS.map(() => '---')),
+      ...rows.map((row) => tableRow(resultCells(row))),
+      '',
+    ]),
     '```json',
-    JSON.stringify({ boardSize, rows }, null, 2),
+    JSON.stringify({ results: sections }, null, 2),
     '```',
     '',
   ].join('\n');

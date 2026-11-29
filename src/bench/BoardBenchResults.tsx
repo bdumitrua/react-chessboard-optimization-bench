@@ -6,9 +6,9 @@ type Props = { rows: readonly BenchRow[]; size: BoardSize };
 export default function BoardBenchResults({ rows, size }: Props) {
   const displayRows = rows.map((row) => ({ cells: resultCells(row), build: VARIANT_LABELS[row.variant] }));
   return (
-    <div className="results panel" role="region" aria-labelledby="results-caption" tabIndex={0}>
+    <div className="results panel" role="region" aria-labelledby={`results-caption-${size}`} tabIndex={0}>
       <table>
-        <caption id="results-caption">Benchmark results · {size}×{size}</caption>
+        <caption id={`results-caption-${size}`}>Benchmark results · {size}×{size}</caption>
         <thead>
           <tr>
             {RESULT_COLUMNS.map((label) => (
