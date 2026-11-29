@@ -4,7 +4,7 @@ import { VARIANT_LABELS } from './report.ts';
 const SCENARIO_DETAILS: Record<BenchScenario, { what: string; checks: string }> = {
   S1: {
     what: 'Replay the first 60 plies of Kasparov vs. Topalov (1999), one ply at a time, as when stepping through a game in analysis.',
-    checks: 'The cost of displaying a new position. On the 16×16 board, each move plays in all four quadrants.',
+    checks: 'The cost of displaying a new position. On the 16×16 board, the game plays in the a1-h8 quadrant and the other three keep the start position.',
   },
   S2: {
     what: 'Update a counter above the board 100 times while passing the same options object. This simulates updates to clocks, the move list, or the engine evaluation.',

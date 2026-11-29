@@ -35,25 +35,32 @@ export const DRAG_PATH = ['e2', 'e3', 'd3', 'c3', 'c4', 'd4', 'e4'] as const;
 export const DRAG_REPEATS = 10;
 export const DROP_POSITION = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
 
-function tilePosition(fen: string): PositionDataType {
-  const position: PositionDataType = {};
-  for (const [square, piece] of Object.entries(fenStringToPositionObject(fen, 8, 8))) {
+const START_POSITION = new Chess().fen();
+
+/** The start position copied into the three quadrants outside a1-h8. */
+function startCopies(): PositionDataType {
+  const copies: PositionDataType = {};
+  for (const [square, piece] of Object.entries(fenStringToPositionObject(START_POSITION, 8, 8))) {
     const column = square.charCodeAt(0) - 'a'.charCodeAt(0);
     const rightFile = columnIndexToChessColumn(column + 8, 16, 'white');
     const lowerRank = Number(square.slice(1));
     const upperRank = lowerRank + 8;
-    position[square] = piece;
-    position[`${rightFile}${lowerRank}`] = piece;
-    position[`${square[0]}${upperRank}`] = piece;
-    position[`${rightFile}${upperRank}`] = piece;
+    copies[`${rightFile}${lowerRank}`] = piece;
+    copies[`${square[0]}${upperRank}`] = piece;
+    copies[`${rightFile}${upperRank}`] = piece;
   }
-  return position;
+  return copies;
 }
 
-const START_POSITION = new Chess().fen();
-const LARGE_START_POSITION = tilePosition(START_POSITION);
-const { e2: dragPawn = { pieceType: 'wP' }, ...largePositionWithoutPawn } = LARGE_START_POSITION;
-const LARGE_DROP_POSITION = { ...largePositionWithoutPawn, e4: dragPawn };
+const START_COPIES = startCopies();
+
+/** Only the a1-h8 quadrant plays, so each move changes one piece as on 8×8; the copies keep the board full. */
+function largePosition(fen: string): PositionDataType {
+  return { ...START_COPIES, ...fenStringToPositionObject(fen, 8, 8) };
+}
+
+const LARGE_START_POSITION = largePosition(START_POSITION);
+const LARGE_DROP_POSITION = largePosition(DROP_POSITION);
 
 export function dragPositionFor(size: BoardSize, didDrop: boolean): string | PositionDataType {
   if (size === 8) return didDrop ? DROP_POSITION : START_POSITION;
@@ -76,7 +83,7 @@ export function framesFor(scenario: Exclude<BenchScenario, 'S5'>, size: BoardSiz
     chess.loadPgn(REPLAY_PGN, { strict: true });
     return chess.history({ verbose: true }).map(({ after }) => ({
       kind: 'position',
-      position: size === 16 ? tilePosition(after) : after,
+      position: size === 16 ? largePosition(after) : after,
     }));
   }
   if (scenario === 'S4') {

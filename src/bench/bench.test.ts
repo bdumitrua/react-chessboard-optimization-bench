@@ -39,7 +39,7 @@ describe('board benchmark', () => {
     expect(rows).toEqual(['stock', 'handlers']);
   });
 
-  it('replays all 60 plies in all four quadrants of the large board', () => {
+  it('replays all 60 plies in the a1-h8 quadrant while the other quadrants keep the start position', () => {
     const frames = framesFor('S1', 16);
     expect(frames).toHaveLength(60);
     const first = frames[0];
@@ -50,20 +50,16 @@ describe('board benchmark', () => {
     }
     expect(Object.keys(first.position)).toHaveLength(128);
     expect(first.position).toMatchObject({
-      e4: { pieceType: 'wP' }, m4: { pieceType: 'wP' },
-      e12: { pieceType: 'wP' }, m12: { pieceType: 'wP' },
+      e4: { pieceType: 'wP' }, m2: { pieceType: 'wP' },
+      e10: { pieceType: 'wP' }, m10: { pieceType: 'wP' },
       h8: { pieceType: 'bR' }, p16: { pieceType: 'bR' },
     });
-    for (const square of ['e2', 'm2', 'e10', 'm10']) expect(first.position).not.toHaveProperty(square);
-    expect(Object.keys(afterCapture.position)).toHaveLength(124);
-    expect(afterCapture.position).toMatchObject({
-      h6: { pieceType: 'bB' }, p6: { pieceType: 'bB' },
-      h14: { pieceType: 'bB' }, p14: { pieceType: 'bB' },
-    });
-    expect(last.position).toMatchObject({
-      c4: { pieceType: 'bQ' }, k4: { pieceType: 'bQ' },
-      c12: { pieceType: 'bQ' }, k12: { pieceType: 'bQ' },
-    });
+    for (const square of ['e2', 'm4', 'e12', 'm12']) expect(first.position).not.toHaveProperty(square);
+    expect(Object.keys(afterCapture.position)).toHaveLength(127);
+    expect(afterCapture.position).toMatchObject({ h6: { pieceType: 'bB' }, p15: { pieceType: 'bP' } });
+    for (const square of ['p6', 'h14', 'p14']) expect(afterCapture.position).not.toHaveProperty(square);
+    expect(last.position).toMatchObject({ c4: { pieceType: 'bQ' }, l16: { pieceType: 'bQ' } });
+    for (const square of ['k4', 'c12', 'k12']) expect(last.position).not.toHaveProperty(square);
   });
 
   it.each([
