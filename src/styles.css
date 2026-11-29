@@ -135,8 +135,7 @@ summary, legend, dt { font-weight: 650; }
 
 .bench-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
 }
 
@@ -225,8 +224,6 @@ legend {
 }
 
 .board-panel {
-  width: calc(min(24rem, 82svh) + 2rem);
-  max-width: 100%;
   padding: 0.875rem;
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
@@ -242,6 +239,9 @@ legend {
 .error { color: var(--color-danger); }
 
 .board {
+  /* The full width of the panel, but never taller than the screen, so the whole board stays visible during a run. */
+  width: min(100%, calc(100svh - 6rem));
+  margin-inline: auto;
   aspect-ratio: 1;
   border-radius: 4px;
   background: var(--color-side);
@@ -278,10 +278,6 @@ th, td {
 .results :is(th, td):nth-child(n + 3) { text-align: right; }
 
 thead { background: var(--color-bubble); }
-
-@media (max-width: 48rem) {
-  .bench-layout { grid-template-columns: minmax(0, 1fr); }
-}
 
 @media (max-width: 33rem) {
   .destinations { grid-template-columns: minmax(0, 1fr); }
