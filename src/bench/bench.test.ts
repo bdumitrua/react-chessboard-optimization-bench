@@ -13,7 +13,7 @@ import {
   type BenchTrial,
 } from './bench.ts';
 import { measurePaints } from './paint.ts';
-import { boardBenchReport } from './report.ts';
+import { boardBenchReport, scenarioBands } from './report.ts';
 
 // First 60 plies of Kasparov vs. Topalov (1999), in UCI notation.
 const REFERENCE_MOVES = [
@@ -309,5 +309,25 @@ describe('board benchmark', () => {
       row('S5', 'handlers', 4),
     ]);
     expect(mergeRow([], row('S2', 'handlers', 5))).toEqual([row('S2', 'handlers', 5)]);
+  });
+
+  it('alternates the band per scenario and marks the first row of each scenario', () => {
+    const row = (scenario: BenchRow['scenario'], variant: BenchRow['variant']): BenchRow => ({
+      scenario,
+      variant,
+      work: { median: 1, p95: 1, max: 1 },
+      frameMedian: 16,
+      longFrames: 0,
+    });
+    expect(
+      scenarioBands([row('S1', 'stock'), row('S1', 'handlers'), row('S3', 'stock'), row('S5', 'stock'), row('S5', 'handlers')]),
+    ).toEqual([
+      { isAlternate: false, isFirst: true },
+      { isAlternate: false, isFirst: false },
+      { isAlternate: true, isFirst: true },
+      { isAlternate: false, isFirst: true },
+      { isAlternate: false, isFirst: false },
+    ]);
+    expect(scenarioBands([])).toEqual([]);
   });
 });

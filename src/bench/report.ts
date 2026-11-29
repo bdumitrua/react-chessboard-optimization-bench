@@ -49,3 +49,13 @@ export function boardBenchReport(results: BenchResults): string {
     '',
   ].join('\n');
 }
+
+/** Every other scenario gets a tinted band in the results table, so the rows of one scenario read as a group. */
+export function scenarioBands(rows: readonly BenchRow[]): { isAlternate: boolean; isFirst: boolean }[] {
+  let group = -1;
+  return rows.map((row, index) => {
+    const isFirst = index === 0 || rows[index - 1]?.scenario !== row.scenario;
+    if (isFirst) group += 1;
+    return { isAlternate: group % 2 === 1, isFirst };
+  });
+}

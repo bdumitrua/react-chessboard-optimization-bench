@@ -279,6 +279,10 @@ th, td {
 
 thead { background: var(--color-bubble); }
 
+/* Scenario groups: a faint tint on every other scenario and a stronger line where a new one starts. */
+tbody tr.band { background: rgba(242, 233, 220, 0.05); }
+tbody tr.group-start > * { border-top: 2px solid var(--color-line); }
+
 @media (max-width: 33rem) {
   .destinations { grid-template-columns: minmax(0, 1fr); }
 }
