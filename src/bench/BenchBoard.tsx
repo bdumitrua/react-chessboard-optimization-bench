@@ -1,4 +1,3 @@
-import { Chessboard as DragChessboard } from 'react-chessboard-dnd';
 import { Chessboard as HandlersChessboard } from 'react-chessboard-handlers';
 import { Chessboard as OptimizedChessboard } from 'react-chessboard-opt';
 import { Chessboard as StockChessboard } from 'react-chessboard-stock';
@@ -17,7 +16,6 @@ type Props = {
 const BOARDS = {
   stock: StockChessboard,
   optimized: OptimizedChessboard,
-  drag: DragChessboard,
   handlers: HandlersChessboard,
 };
 

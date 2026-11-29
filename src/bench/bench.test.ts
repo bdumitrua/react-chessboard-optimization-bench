@@ -97,7 +97,7 @@ describe('board benchmark', () => {
     expect(Object.keys(end)).toHaveLength(128);
   });
 
-  it('BNCH-2 shifts the order of the four builds each repeat and aggregates all three repeats per variant', async () => {
+  it('BNCH-2 shifts the order of the three builds each repeat and aggregates all three repeats per variant', async () => {
     const trials: BenchTrial[] = [];
     const rows: BenchRow[] = [];
     const error = await runBenchmark(
@@ -117,25 +117,19 @@ describe('board benchmark', () => {
     expect(trials.map(({ scenario, variant, repeat }) => [scenario, variant, repeat])).toEqual([
       ['S2', 'stock', 1],
       ['S2', 'optimized', 1],
-      ['S2', 'drag', 1],
       ['S2', 'handlers', 1],
       ['S2', 'optimized', 2],
-      ['S2', 'drag', 2],
       ['S2', 'handlers', 2],
       ['S2', 'stock', 2],
-      ['S2', 'drag', 3],
       ['S2', 'handlers', 3],
       ['S2', 'stock', 3],
       ['S2', 'optimized', 3],
       ['S3', 'stock', 1],
       ['S3', 'optimized', 1],
-      ['S3', 'drag', 1],
       ['S3', 'handlers', 1],
       ['S3', 'optimized', 2],
-      ['S3', 'drag', 2],
       ['S3', 'handlers', 2],
       ['S3', 'stock', 2],
-      ['S3', 'drag', 3],
       ['S3', 'handlers', 3],
       ['S3', 'stock', 3],
       ['S3', 'optimized', 3],
@@ -143,11 +137,9 @@ describe('board benchmark', () => {
     expect(rows).toEqual([
       { scenario: 'S2', variant: 'stock', work: { median: 2.5, p95: 4, max: 4 }, frameMedian: 16.5, longFrames: 3 },
       { scenario: 'S2', variant: 'optimized', work: { median: 2.5, p95: 4, max: 4 }, frameMedian: 16.5, longFrames: 3 },
-      { scenario: 'S2', variant: 'drag', work: { median: 2.5, p95: 4, max: 4 }, frameMedian: 16.5, longFrames: 3 },
       { scenario: 'S2', variant: 'handlers', work: { median: 2.5, p95: 4, max: 4 }, frameMedian: 16.5, longFrames: 3 },
       { scenario: 'S3', variant: 'stock', work: { median: 2.5, p95: 4, max: 4 }, frameMedian: 16.5, longFrames: 3 },
       { scenario: 'S3', variant: 'optimized', work: { median: 2.5, p95: 4, max: 4 }, frameMedian: 16.5, longFrames: 3 },
-      { scenario: 'S3', variant: 'drag', work: { median: 2.5, p95: 4, max: 4 }, frameMedian: 16.5, longFrames: 3 },
       { scenario: 'S3', variant: 'handlers', work: { median: 2.5, p95: 4, max: 4 }, frameMedian: 16.5, longFrames: 3 },
     ]);
   });
@@ -246,7 +238,6 @@ describe('board benchmark', () => {
     expect(rows).toEqual([
       { scenario: 'S1', variant: 'stock', work: { median: 1, p95: 1, max: 1 }, frameMedian: 16, longFrames: null },
       { scenario: 'S1', variant: 'optimized', work: { median: 1, p95: 1, max: 1 }, frameMedian: 16, longFrames: null },
-      { scenario: 'S1', variant: 'drag', work: { median: 1, p95: 1, max: 1 }, frameMedian: 16, longFrames: null },
       { scenario: 'S1', variant: 'handlers', work: { median: 1, p95: 1, max: 1 }, frameMedian: 16, longFrames: null },
     ]);
   });
@@ -261,7 +252,7 @@ describe('board benchmark', () => {
         frameMedian: 17,
         longFrames: null,
       },
-      { scenario: 'S1', variant: 'drag', work: { median: 0.01, p95: 1, max: 3 }, frameMedian: 16.6, longFrames: 2 },
+      { scenario: 'S1', variant: 'handlers', work: { median: 0.01, p95: 1, max: 3 }, frameMedian: 16.6, longFrames: 2 },
     ];
     const large: BenchRow[] = [
       { scenario: 'S5', variant: 'handlers', work: { median: 1, p95: 2, max: 3 }, frameMedian: 16, longFrames: 0 },
@@ -272,7 +263,7 @@ describe('board benchmark', () => {
     expect(markdown.split('\n')[0]).toBe('Board size: 8×8');
     expect(markdown).toContain('| S1 | stock | 3.25 | 10.00 | 21.00 | 18.18 | 0 |');
     expect(markdown).toContain('| S1 | optimized | 2.00 | 4.78 | 18.00 | 17.00 | N/A |');
-    expect(markdown).toContain('| S1 | drag | 0.01 | 1.00 | 3.00 | 16.60 | 2 |');
+    expect(markdown).toContain('| S1 | handlers | 0.01 | 1.00 | 3.00 | 16.60 | 2 |');
     expect(markdown).toContain('Board size: 16×16');
     expect(markdown).toContain('| S5 | handlers | 1.00 | 2.00 | 3.00 | 16.00 | 0 |');
     expect(json).toMatch(/^json\n/);
@@ -317,6 +308,6 @@ describe('board benchmark', () => {
       row('S5', 'stock', 3),
       row('S5', 'handlers', 4),
     ]);
-    expect(mergeRow([], row('S2', 'drag', 5))).toEqual([row('S2', 'drag', 5)]);
+    expect(mergeRow([], row('S2', 'handlers', 5))).toEqual([row('S2', 'handlers', 5)]);
   });
 });

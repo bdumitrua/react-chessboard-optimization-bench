@@ -3,8 +3,7 @@ import { BOARD_SIZES, type BenchResults, type BenchRow, type BenchVariant } from
 export const VARIANT_LABELS: Record<BenchVariant, string> = {
   stock: 'Stock',
   optimized: 'Split context',
-  drag: 'Split context + drag',
-  handlers: 'Split context + drag + handlers and styles',
+  handlers: 'Split context + handlers and styles',
 };
 
 export const RESULT_COLUMNS = [

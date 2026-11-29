@@ -4,7 +4,7 @@ import type { PositionDataType } from 'react-chessboard-stock';
 
 export const BOARD_SIZES = [8, 16] as const;
 export const SCENARIOS = ['S1', 'S2', 'S3', 'S4', 'S5'] as const;
-export const VARIANTS = ['stock', 'optimized', 'drag', 'handlers'] as const;
+export const VARIANTS = ['stock', 'optimized', 'handlers'] as const;
 export const REPEATS = 3;
 
 export type BoardSize = (typeof BOARD_SIZES)[number];
@@ -115,7 +115,7 @@ export function summarizeTimes(times: readonly number[]): Summary {
 
 /**
  * Finish one scenario at a time, alternating builds so each has the same number of samples. Each repeat starts one
- * build later (A B C D, B C D A, …): on a phone that heats up, a fixed order made the last builds slower.
+ * build later (A B C, B C A, C A B): on a phone that heats up, a fixed order made the last builds slower.
  */
 export async function runBenchmark(
   scenarios: readonly BenchScenario[],
@@ -125,7 +125,7 @@ export async function runBenchmark(
 ): Promise<string | null> {
   const variants: readonly BenchVariant[] = size === 16 ? ['stock', 'handlers'] : VARIANTS;
   for (const scenario of scenarios) {
-    const samples: Record<BenchVariant, BenchSample[]> = { stock: [], optimized: [], drag: [], handlers: [] };
+    const samples: Record<BenchVariant, BenchSample[]> = { stock: [], optimized: [], handlers: [] };
     try {
       for (let repeat = 1; repeat <= REPEATS; repeat += 1) {
         const shift = (repeat - 1) % variants.length;
