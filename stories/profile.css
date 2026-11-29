@@ -1,0 +1,12 @@
+.profile-results { overflow-x: auto; }
+
+.profile-results button {
+  width: 100%;
+  text-align: left;
+}
+
+.profile-board {
+  max-width: min(100%, 82svh);
+  margin-inline: auto;
+  aspect-ratio: 1;
+}

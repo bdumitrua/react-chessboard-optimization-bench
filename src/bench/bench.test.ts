@@ -1,0 +1,205 @@
+import { Chess } from 'chess.js';
+import { describe, expect, it, vi } from 'vitest';
+
+import {
+  DRAG_PATH,
+  DRAG_REPEATS,
+  framesFor,
+  runBenchmark,
+  summarizeTimes,
+  type BenchRow,
+  type BenchTrial,
+} from './bench.ts';
+import { measurePaints } from './paint.ts';
+import { boardBenchReport } from './report.ts';
+
+// First 60 plies of Kasparov vs. Topalov (1999), in UCI notation.
+const REFERENCE_MOVES = [
+  'e2e4', 'd7d6', 'd2d4', 'g8f6', 'b1c3', 'g7g6', 'c1e3', 'f8g7', 'd1d2', 'c7c6',
+  'f2f3', 'b7b5', 'g1e2', 'b8d7', 'e3h6', 'g7h6', 'd2h6', 'c8b7', 'a2a3', 'e7e5',
+  'e1c1', 'd8e7', 'c1b1', 'a7a6', 'e2c1', 'e8c8', 'c1b3', 'e5d4', 'd1d4', 'c6c5',
+  'd4d1', 'd7b6', 'g2g3', 'c8b8', 'b3a5', 'b7a8', 'f1h3', 'd6d5', 'h6f4', 'b8a7',
+  'h1e1', 'd5d4', 'c3d5', 'b6d5', 'e4d5', 'e7d6', 'd1d4', 'c5d4', 'e1e7', 'a7b6',
+  'f4d4', 'b6a5', 'b2b4', 'a5a4', 'd4c3', 'd6d5', 'e7a7', 'a8b7', 'a7b7', 'd5c4',
+];
+
+describe('board benchmark', () => {
+  it('BNCH-2 shifts the order of the four builds each repeat and aggregates all three repeats per variant', async () => {
+    const trials: BenchTrial[] = [];
+    const rows: BenchRow[] = [];
+    const error = await runBenchmark(
+      ['S2', 'S3'],
+      async (trial) => {
+        trials.push(trial);
+        return {
+          workTimes: [trial.repeat, trial.repeat + 1],
+          frameTimes: [16, 16 + trial.repeat],
+          longFrames: 1,
+        };
+      },
+      (row) => rows.push(row),
+    );
+
+    expect(error).toBeNull();
+    expect(trials.map(({ scenario, variant, repeat }) => [scenario, variant, repeat])).toEqual([
+      ['S2', 'stock', 1],
+      ['S2', 'optimized', 1],
+      ['S2', 'drag', 1],
+      ['S2', 'handlers', 1],
+      ['S2', 'optimized', 2],
+      ['S2', 'drag', 2],
+      ['S2', 'handlers', 2],
+      ['S2', 'stock', 2],
+      ['S2', 'drag', 3],
+      ['S2', 'handlers', 3],
+      ['S2', 'stock', 3],
+      ['S2', 'optimized', 3],
+      ['S3', 'stock', 1],
+      ['S3', 'optimized', 1],
+      ['S3', 'drag', 1],
+      ['S3', 'handlers', 1],
+      ['S3', 'optimized', 2],
+      ['S3', 'drag', 2],
+      ['S3', 'handlers', 2],
+      ['S3', 'stock', 2],
+      ['S3', 'drag', 3],
+      ['S3', 'handlers', 3],
+      ['S3', 'stock', 3],
+      ['S3', 'optimized', 3],
+    ]);
+    expect(rows).toEqual([
+      { scenario: 'S2', variant: 'stock', work: { median: 2.5, p95: 4, max: 4 }, frameMedian: 16.5, longFrames: 3 },
+      { scenario: 'S2', variant: 'optimized', work: { median: 2.5, p95: 4, max: 4 }, frameMedian: 16.5, longFrames: 3 },
+      { scenario: 'S2', variant: 'drag', work: { median: 2.5, p95: 4, max: 4 }, frameMedian: 16.5, longFrames: 3 },
+      { scenario: 'S2', variant: 'handlers', work: { median: 2.5, p95: 4, max: 4 }, frameMedian: 16.5, longFrames: 3 },
+      { scenario: 'S3', variant: 'stock', work: { median: 2.5, p95: 4, max: 4 }, frameMedian: 16.5, longFrames: 3 },
+      { scenario: 'S3', variant: 'optimized', work: { median: 2.5, p95: 4, max: 4 }, frameMedian: 16.5, longFrames: 3 },
+      { scenario: 'S3', variant: 'drag', work: { median: 2.5, p95: 4, max: 4 }, frameMedian: 16.5, longFrames: 3 },
+      { scenario: 'S3', variant: 'handlers', work: { median: 2.5, p95: 4, max: 4 }, frameMedian: 16.5, longFrames: 3 },
+    ]);
+  });
+
+  it('BNCH-2 scripts 100 stable and inline parent updates, 50 moving highlights, and ten six-square drags', () => {
+    const stable = framesFor('S2');
+    const inline = framesFor('S3');
+    const highlights = framesFor('S4');
+    expect(stable).toHaveLength(100);
+    expect(stable[0]).toEqual({ kind: 'parent', counter: 1, inlineOptions: false });
+    expect(stable[99]).toEqual({ kind: 'parent', counter: 100, inlineOptions: false });
+    expect(inline).toEqual(stable.map((frame) => ({ ...frame, inlineOptions: true })));
+    expect(highlights).toHaveLength(50);
+    expect(new Set(highlights.map((frame) => (frame.kind === 'highlight' ? frame.square : null))).size).toBe(50);
+    expect(DRAG_PATH).toEqual(['e2', 'e3', 'd3', 'c3', 'c4', 'd4', 'e4']);
+    expect(DRAG_REPEATS).toBe(10);
+  });
+
+  it.each([
+    { times: [7], summary: { median: 7, p95: 7, max: 7 } },
+    { times: [4, 1, 3, 2], summary: { median: 2.5, p95: 4, max: 4 } },
+    { times: [9, 1, 2], summary: { median: 2, p95: 9, max: 9 } },
+    {
+      times: [20, 19, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18],
+      summary: { median: 10.5, p95: 19, max: 20 },
+    },
+  ])('BNCH-3 calculates the median and nearest-rank p95 of $times', ({ times, summary }) => {
+    expect(summarizeTimes(times)).toEqual(summary);
+  });
+
+  it('BNCH-3 rejects an empty set of step times', () => {
+    expect(() => summarizeTimes([])).toThrow('No timing samples');
+  });
+
+  it('BNCH-3 counts work the change schedules for a later task, separately from the wait for paint', async () => {
+    vi.useFakeTimers({ toFake: ['performance'] });
+    const requestedFrame = new Promise<FrameRequestCallback>((resolve) => {
+      vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+        resolve(callback);
+        return 1;
+      });
+    });
+    try {
+      const measurement = measurePaints((step) =>
+        step(() => {
+          vi.advanceTimersByTime(3);
+          // Like a React render that an effect starts: queued as a task before the measurement looks.
+          const channel = new MessageChannel();
+          channel.port1.onmessage = () => {
+            vi.advanceTimersByTime(2);
+            channel.port1.close();
+            channel.port2.close();
+          };
+          channel.port2.postMessage(null);
+        }),
+      );
+      const renderFrame = await requestedFrame;
+      vi.advanceTimersByTime(15);
+      renderFrame(performance.now());
+
+      const sample = await measurement;
+      expect(sample.workTimes).toEqual([5]);
+      expect(sample.frameTimes).toEqual([20]);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+
+  it('BNCH-4 replays the first 60 plies of Kasparov vs. Topalov in order', () => {
+    const chess = new Chess();
+    const expected = REFERENCE_MOVES.map((move) => {
+      chess.move({ from: move.slice(0, 2), to: move.slice(2, 4) });
+      return { kind: 'position', position: chess.fen() };
+    });
+    const frames = framesFor('S1');
+    expect(frames).toHaveLength(60);
+    expect(frames).toEqual(expected);
+  });
+
+  it('BNCH-8 stops on the failed trial and preserves every finished row', async () => {
+    const trials: BenchTrial[] = [];
+    const rows: BenchRow[] = [];
+    const error = await runBenchmark(
+      ['S1', 'S4', 'S5'],
+      async (trial) => {
+        trials.push(trial);
+        if (trial.scenario === 'S4' && trial.variant === 'optimized' && trial.repeat === 3) throw new Error('Example error');
+        return { workTimes: [1], frameTimes: [16], longFrames: null };
+      },
+      (row) => rows.push(row),
+    );
+
+    expect(error).toBe('Scenario S4 failed. Example error');
+    expect(trials.at(-1)).toEqual({ scenario: 'S4', variant: 'optimized', repeat: 3 });
+    expect(rows).toEqual([
+      { scenario: 'S1', variant: 'stock', work: { median: 1, p95: 1, max: 1 }, frameMedian: 16, longFrames: null },
+      { scenario: 'S1', variant: 'optimized', work: { median: 1, p95: 1, max: 1 }, frameMedian: 16, longFrames: null },
+      { scenario: 'S1', variant: 'drag', work: { median: 1, p95: 1, max: 1 }, frameMedian: 16, longFrames: null },
+      { scenario: 'S1', variant: 'handlers', work: { median: 1, p95: 1, max: 1 }, frameMedian: 16, longFrames: null },
+    ]);
+  });
+
+  it('BNCH-6 includes work, frame and long-frame measurements for every build and the device', () => {
+    const device = { userAgent: 'Test Browser', hardwareConcurrency: 8, devicePixelRatio: 2 };
+    const rows: BenchRow[] = [
+      { scenario: 'S1', variant: 'stock', work: { median: 3.25, p95: 10, max: 21 }, frameMedian: 18.18, longFrames: 0 },
+      {
+        scenario: 'S1',
+        variant: 'optimized',
+        work: { median: 2, p95: 4.78, max: 18 },
+        frameMedian: 17,
+        longFrames: null,
+      },
+      { scenario: 'S1', variant: 'drag', work: { median: 0.01, p95: 1, max: 3 }, frameMedian: 16.6, longFrames: 2 },
+    ];
+
+    const [markdown, json, tail] = boardBenchReport(device, rows).split('```');
+    if (json === undefined) throw new Error('The report is missing its JSON block.');
+    expect(markdown).toContain('Test Browser · Logical cores: 8 · DPR: 2');
+    expect(markdown).toContain('| S1 | stock | 3.25 | 10.00 | 21.00 | 18.18 | 0 |');
+    expect(markdown).toContain('| S1 | optimized | 2.00 | 4.78 | 18.00 | 17.00 | N/A |');
+    expect(markdown).toContain('| S1 | drag | 0.01 | 1.00 | 3.00 | 16.60 | 2 |');
+    expect(json).toMatch(/^json\n/);
+    expect(JSON.parse(json.slice(5))).toEqual({ device, rows });
+    expect(tail).toBe('\n');
+  });
+});

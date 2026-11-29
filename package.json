@@ -1,0 +1,38 @@
+{
+  "name": "react-chessboard-optimization-bench",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run build:app && npm run build:storybook-stock && npm run build:storybook-optimized",
+    "build:app": "tsc --noEmit && vite build",
+    "build:storybook-stock": "storybook build -c .storybook-stock -o dist/storybook-stock --quiet",
+    "build:storybook-optimized": "storybook build -c .storybook-optimized -o dist/storybook-optimized --quiet",
+    "storybook:stock": "storybook dev -c .storybook-stock -p 6007 --no-open",
+    "storybook:optimized": "storybook dev -c .storybook-optimized -p 6006 --no-open",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "chess.js": "1.4.0",
+    "react": "19.3.1",
+    "react-chessboard-dnd": "file:vendor/react-chessboard-dnd.tgz",
+    "react-chessboard-handlers": "file:vendor/react-chessboard-handlers.tgz",
+    "react-chessboard-opt": "file:vendor/react-chessboard-opt.tgz",
+    "react-chessboard-stock": "npm:react-chessboard@5.12.4",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@storybook/react": "8.6.19",
+    "@storybook/react-vite": "8.6.19",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "4.7.0",
+    "storybook": "8.6.19",
+    "typescript": "5.9.3",
+    "vite": "6.4.6",
+    "vitest": "3.2.7"
+  }
+}

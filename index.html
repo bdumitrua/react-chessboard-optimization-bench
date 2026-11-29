@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>React Chessboard Performance</title>
+    <link rel="stylesheet" href="./src/styles.css" />
+  </head>
+  <body>
+    <main class="page home">
+      <header>
+        <h1>React Chessboard Performance</h1>
+        <p>Compare react-chessboard 5.12.4 from npm with three successive performance changes from the fork.</p>
+      </header>
+      <nav aria-label="Benchmarks">
+        <ul class="destinations">
+          <li>
+            <a href="./bench/">Browser benchmark</a>
+            <p>Compare work time, frame time, and long frames across all four builds.</p>
+          </li>
+          <li>
+            <a href="./storybook-stock/">Stock Storybook</a>
+            <p>Measure React commits and render duration for react-chessboard 5.12.4.</p>
+          </li>
+          <li>
+            <a href="./storybook-optimized/">Optimized Storybook</a>
+            <p>Run the same React Profiler scenarios against the fork with all three changes.</p>
+          </li>
+        </ul>
+      </nav>
+      <aside class="notice">
+        Use <code>npm run build &amp;&amp; npm run preview</code> for measurements.
+        Results from <code>npm run dev</code> are for development only.
+      </aside>
+    </main>
+  </body>
+</html>
