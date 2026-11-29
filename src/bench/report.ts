@@ -1,11 +1,5 @@
 import type { BenchRow, BenchVariant, BoardSize } from './bench.ts';
 
-export type BenchDevice = {
-  userAgent: string;
-  hardwareConcurrency: number;
-  devicePixelRatio: number;
-};
-
 export const VARIANT_LABELS: Record<BenchVariant, string> = {
   stock: 'Stock',
   optimized: 'Split context',
@@ -23,10 +17,6 @@ export const RESULT_COLUMNS = [
   'Long frames',
 ];
 
-export function deviceLine({ userAgent, hardwareConcurrency, devicePixelRatio }: BenchDevice): string {
-  return `${userAgent} · Logical cores: ${hardwareConcurrency} · DPR: ${devicePixelRatio}`;
-}
-
 export function resultCells(row: BenchRow): [string, string, string, string, string, string, string] {
   return [
     row.scenario,
@@ -39,10 +29,9 @@ export function resultCells(row: BenchRow): [string, string, string, string, str
   ];
 }
 
-export function boardBenchReport(device: BenchDevice, rows: readonly BenchRow[], boardSize: BoardSize): string {
+export function boardBenchReport(rows: readonly BenchRow[], boardSize: BoardSize): string {
   const tableRow = (cells: string[]) => `| ${cells.join(' | ')} |`;
   return [
-    deviceLine(device),
     `Board size: ${boardSize}×${boardSize}`,
     '',
     tableRow(RESULT_COLUMNS),
@@ -50,7 +39,7 @@ export function boardBenchReport(device: BenchDevice, rows: readonly BenchRow[],
     ...rows.map((row) => tableRow(resultCells(row))),
     '',
     '```json',
-    JSON.stringify({ device, boardSize, rows }, null, 2),
+    JSON.stringify({ boardSize, rows }, null, 2),
     '```',
     '',
   ].join('\n');

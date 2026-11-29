@@ -250,8 +250,7 @@ describe('board benchmark', () => {
     ]);
   });
 
-  it('BNCH-6 includes work, frame and long-frame measurements for every build and the device', () => {
-    const device = { userAgent: 'Test Browser', hardwareConcurrency: 8, devicePixelRatio: 2 };
+  it('BNCH-6 includes work, frame and long-frame measurements for every build and nothing about the device', () => {
     const rows: BenchRow[] = [
       { scenario: 'S1', variant: 'stock', work: { median: 3.25, p95: 10, max: 21 }, frameMedian: 18.18, longFrames: 0 },
       {
@@ -264,15 +263,14 @@ describe('board benchmark', () => {
       { scenario: 'S1', variant: 'drag', work: { median: 0.01, p95: 1, max: 3 }, frameMedian: 16.6, longFrames: 2 },
     ];
 
-    const [markdown, json, tail] = boardBenchReport(device, rows, 16).split('```');
+    const [markdown, json, tail] = boardBenchReport(rows, 16).split('```');
     if (json === undefined) throw new Error('The report is missing its JSON block.');
-    expect(markdown).toContain('Test Browser · Logical cores: 8 · DPR: 2');
-    expect(markdown).toContain('Board size: 16×16');
+    expect(markdown?.split('\n')[0]).toBe('Board size: 16×16');
     expect(markdown).toContain('| S1 | stock | 3.25 | 10.00 | 21.00 | 18.18 | 0 |');
     expect(markdown).toContain('| S1 | optimized | 2.00 | 4.78 | 18.00 | 17.00 | N/A |');
     expect(markdown).toContain('| S1 | drag | 0.01 | 1.00 | 3.00 | 16.60 | 2 |');
     expect(json).toMatch(/^json\n/);
-    expect(JSON.parse(json.slice(5))).toEqual({ device, boardSize: 16, rows });
+    expect(JSON.parse(json.slice(5))).toEqual({ boardSize: 16, rows });
     expect(tail).toBe('\n');
   });
 });

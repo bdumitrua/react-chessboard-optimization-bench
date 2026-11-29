@@ -14,8 +14,8 @@ const SCENARIO_LABELS: Record<BenchScenario, string> = {
 
 export default function BoardBenchView() {
   const {
-    root, board, frame, rows, isRunning, start, selected, toggleScenario, size, setSize, copyStatus, copyReport,
-    runStatus, parentCounter, deviceDetails, canRun, canCopy, missingLongFrames,
+    root, board, frame, rows, runSize, isRunning, start, stop, selected, toggleScenario, size, setSize, copyStatus,
+    copyReport, runStatus, parentCounter, canRun, canStop, canCopy, missingLongFrames,
   } = useBoardBench();
 
   return (
@@ -55,6 +55,11 @@ export default function BoardBenchView() {
             <button type="button" className="control" disabled={!canRun} onClick={start}>
               {isRunning ? 'Running…' : 'Run benchmark'}
             </button>
+            {isRunning && (
+              <button type="button" className="control secondary" disabled={!canStop} onPointerDown={stop} onClick={stop}>
+                Stop
+              </button>
+            )}
             <button type="button" className="control secondary" disabled={!canCopy} onClick={copyReport}>
               {copyStatus === 'copied' ? 'Report copied' : 'Copy report'}
             </button>
@@ -79,8 +84,7 @@ export default function BoardBenchView() {
           </div>
         </div>
       </div>
-      {deviceDetails && <p className="device">{deviceDetails}</p>}
-      {board && rows.length > 0 && <BoardBenchResults rows={rows} size={board.size} />}
+      {rows.length > 0 && <BoardBenchResults rows={rows} size={runSize} />}
       {missingLongFrames && (
         <p className="device">This browser does not report long animation frames.</p>
       )}

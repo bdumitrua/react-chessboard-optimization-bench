@@ -17,27 +17,35 @@ import {
   runBenchmark,
 } from './bench.ts';
 import { afterPaint, measurePaints } from './paint.ts';
-import { boardBenchReport, deviceLine, VARIANT_LABELS, type BenchDevice } from './report.ts';
+import { boardBenchReport, VARIANT_LABELS } from './report.ts';
 import { copyText } from './clipboard.ts';
 
 type Drop = { sourceSquare: string; targetSquare: string | null };
 type Board = BenchTrial & { size: BoardSize; onDrop?: (drop: Drop) => boolean };
+type RunState = 'idle' | 'running' | 'stopping' | 'stopped' | 'done';
 
 export function useBoardBench() {
   const root = useRef<HTMLDivElement>(null);
+  const stopRequest = useRef<AbortController | null>(null);
   const [board, setBoard] = useState<Board | null>(null);
   const [frame, setFrame] = useState<BenchFrame | null>(null);
-  const [device, setDevice] = useState<BenchDevice | null>(null);
   const [rows, setRows] = useState<BenchRow[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [isRunning, setIsRunning] = useState(false);
+  const [runState, setRunState] = useState<RunState>('idle');
   const [size, setSize] = useState<BoardSize>(8);
+  const [runSize, setRunSize] = useState<BoardSize>(8);
   const [selected, setSelected] = useState<readonly BenchScenario[]>(SCENARIOS);
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'error'>('idle');
+  const isRunning = runState === 'running' || runState === 'stopping';
 
-  async function measure(trial: BenchTrial, size: BoardSize) {
+  async function measure(trial: BenchTrial, size: BoardSize, signal: AbortSignal) {
     const container = root.current;
     if (!container) throw new Error('The board was closed');
+    // Checked before every measured change, so Stop ends the run within one frame or one drag step.
+    function ensureActive() {
+      if (signal.aborted) throw new Error('Stopped');
+      if (!root.current) throw new Error('The board was closed');
+    }
     const { scenario } = trial;
     const frames = scenario === 'S5' ? null : framesFor(scenario, size);
     let didDrop = false;
@@ -48,23 +56,27 @@ export function useBoardBench() {
       if (didDrop) setFrame({ kind: 'position', position: dragPositionFor(size, true) });
       return didDrop;
     }
+    ensureActive();
     flushSync(() => {
       setFrame(null);
       setBoard({ ...trial, size, onDrop: scenario === 'S5' ? handleDrop : undefined });
     });
     await afterPaint();
     return measurePaints(async (step) => {
+      const guardedStep = async (change: () => void) => {
+        ensureActive();
+        await step(change);
+      };
       if (frames) {
         for (const next of frames) {
-          if (!root.current) throw new Error('The board was closed');
-          await step(() => flushSync(() => setFrame(next)));
+          await guardedStep(() => flushSync(() => setFrame(next)));
         }
       } else {
         for (let repeat = 0; repeat < DRAG_REPEATS; repeat += 1) {
-          if (!root.current) throw new Error('The board was closed');
+          ensureActive();
           didDrop = false;
           droppedOn = null;
-          const release = await dragAcrossBoard(container, step);
+          const release = await dragAcrossBoard(container, guardedStep);
           if (!didDrop) {
             throw new Error(
               `The piece dropped on ${droppedOn ?? 'a point outside the board'}. Expected e4 (build ${trial.variant}, drag ${repeat + 1}, ${release}).`,
@@ -82,48 +94,68 @@ export function useBoardBench() {
   }
 
   async function start() {
+    const controller = new AbortController();
+    stopRequest.current = controller;
     setRows([]);
     setError(null);
     setCopyStatus('idle');
-    setDevice({
-      userAgent: navigator.userAgent,
-      hardwareConcurrency: navigator.hardwareConcurrency,
-      devicePixelRatio: window.devicePixelRatio,
-    });
-    setIsRunning(true);
+    setRunSize(size);
+    setRunState('running');
     if (root.current) root.current.scrollIntoView({ block: 'center', behavior: 'instant' });
     const failure = await runBenchmark(
       selected,
-      (trial) => measure(trial, size),
+      (trial) => measure(trial, size, controller.signal),
       (row) => setRows((current) => [...current, row]),
       size,
     );
+    stopRequest.current = null;
     if (!root.current) return;
+    if (controller.signal.aborted) {
+      // Unmount the board so a drag cut off halfway does not stay active.
+      setBoard(null);
+      setFrame(null);
+      setRunState('stopped');
+      return;
+    }
     setError(failure);
-    setIsRunning(false);
+    setRunState('done');
+  }
+
+  // Also bound to pointerdown: a real click sends pointer events that dnd-kit reads during S5, so the scripted drag
+  // can fail before the click fires. Aborting on pointerdown makes that failure count as a stop.
+  function stop() {
+    if (!stopRequest.current || stopRequest.current.signal.aborted) return;
+    stopRequest.current.abort();
+    setRunState('stopping');
   }
 
   async function copyReport() {
-    if (!device || !board) return;
     try {
-      await copyText(boardBenchReport(device, rows, board.size));
+      await copyText(boardBenchReport(rows, runSize));
       setCopyStatus('copied');
     } catch {
       setCopyStatus('error');
     }
   }
 
-  const runStatus = isRunning && board
-    ? `${board.size}×${board.size} · ${board.scenario} · ${VARIANT_LABELS[board.variant]} · Repeat ${board.repeat} of ${REPEATS}`
-    : (error ?? (device ? 'Done.' : ''));
-  const parentCounter = board?.scenario === 'S2' || board?.scenario === 'S3'
+  const runStatus = (() => {
+    if (runState === 'stopping') return 'Stopping…';
+    if (runState === 'stopped') return 'Stopped. Results show only the scenarios that finished.';
+    if (runState === 'running' && board) {
+      return `${board.size}×${board.size} · ${board.scenario} · ${VARIANT_LABELS[board.variant]} · Repeat ${board.repeat} of ${REPEATS}`;
+    }
+    if (runState === 'done') return error ?? 'Done.';
+    return '';
+  })();
+  const parentCounter = isRunning && (board?.scenario === 'S2' || board?.scenario === 'S3')
     ? `Parent updates: ${frame?.kind === 'parent' ? frame.counter : 0}`
     : '';
 
   return {
-    root, board, frame, rows, isRunning, start, selected, toggleScenario, size, setSize, copyStatus, copyReport,
-    runStatus, parentCounter, deviceDetails: device ? deviceLine(device) : null,
+    root, board, frame, rows, runSize, isRunning, start, stop, selected, toggleScenario, size, setSize, copyStatus,
+    copyReport, runStatus, parentCounter,
     canRun: !isRunning && selected.length > 0,
+    canStop: runState === 'running',
     canCopy: !isRunning && rows.length > 0,
     missingLongFrames: rows.some(({ longFrames }) => longFrames === null),
   };
