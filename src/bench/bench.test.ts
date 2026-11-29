@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   DRAG_PATH,
   DRAG_REPEATS,
+  dragPositionFor,
   framesFor,
   runBenchmark,
   summarizeTimes,
@@ -24,6 +25,77 @@ const REFERENCE_MOVES = [
 ];
 
 describe('board benchmark', () => {
+  it('runs only stock and handlers on 16x16, alternating the starting build', async () => {
+    const variants: string[] = [];
+    const rows: string[] = [];
+    const error = await runBenchmark(['S5'], async ({ variant }) => {
+      variants.push(variant);
+      return { workTimes: [1], frameTimes: [16], longFrames: null };
+    }, ({ variant }) => rows.push(variant), 16);
+
+    expect(error).toBeNull();
+    expect(variants).toEqual(['stock', 'handlers', 'handlers', 'stock', 'stock', 'handlers']);
+    expect(rows).toEqual(['stock', 'handlers']);
+  });
+
+  it('replays all 60 plies in all four quadrants of the large board', () => {
+    const frames = framesFor('S1', 16);
+    expect(frames).toHaveLength(60);
+    const first = frames[0];
+    const afterCapture = frames[15];
+    const last = frames[59];
+    if (first?.kind !== 'position' || afterCapture?.kind !== 'position' || last?.kind !== 'position') {
+      throw new Error('Expected replay positions');
+    }
+    expect(Object.keys(first.position)).toHaveLength(128);
+    expect(first.position).toMatchObject({
+      e4: { pieceType: 'wP' }, m4: { pieceType: 'wP' },
+      e12: { pieceType: 'wP' }, m12: { pieceType: 'wP' },
+      h8: { pieceType: 'bR' }, p16: { pieceType: 'bR' },
+    });
+    for (const square of ['e2', 'm2', 'e10', 'm10']) expect(first.position).not.toHaveProperty(square);
+    expect(Object.keys(afterCapture.position)).toHaveLength(124);
+    expect(afterCapture.position).toMatchObject({
+      h6: { pieceType: 'bB' }, p6: { pieceType: 'bB' },
+      h14: { pieceType: 'bB' }, p14: { pieceType: 'bB' },
+    });
+    expect(last.position).toMatchObject({
+      c4: { pieceType: 'bQ' }, k4: { pieceType: 'bQ' },
+      c12: { pieceType: 'bQ' }, k12: { pieceType: 'bQ' },
+    });
+  });
+
+  it.each([
+    { scenario: 'S2' as const, inlineOptions: false },
+    { scenario: 'S3' as const, inlineOptions: true },
+  ])('keeps 100 parent updates in $scenario on 16x16', ({ scenario, inlineOptions }) => {
+    const frames = framesFor(scenario, 16);
+    expect(frames).toHaveLength(100);
+    expect(frames[0]).toEqual({ kind: 'parent', counter: 1, inlineOptions });
+    expect(frames[99]).toEqual({ kind: 'parent', counter: 100, inlineOptions });
+  });
+
+  it('visits 50 distinct highlights across all 16 ranks and files in fixed order', () => {
+    const squares = framesFor('S4', 16).flatMap((frame) => frame.kind === 'highlight' ? [frame.square] : []);
+    expect(squares).toEqual([
+      'a1', 'f1', 'k1', 'p1', 'e2', 'j2', 'o2', 'd3', 'i3', 'n3',
+      'c4', 'h4', 'm4', 'b5', 'g5', 'l5', 'a6', 'f6', 'k6', 'p6',
+      'e7', 'j7', 'o7', 'd8', 'i8', 'n8', 'c9', 'h9', 'm9', 'b10',
+      'g10', 'l10', 'a11', 'f11', 'k11', 'p11', 'e12', 'j12', 'o12', 'd13',
+      'i13', 'n13', 'c14', 'h14', 'm14', 'b15', 'g15', 'l15', 'a16', 'f16',
+    ]);
+  });
+
+  it('moves only the e2 pawn when the large board drag lands on e4', () => {
+    const start = dragPositionFor(16, false);
+    const end = dragPositionFor(16, true);
+    expect(start).toMatchObject({ e2: { pieceType: 'wP' }, m2: { pieceType: 'wP' } });
+    expect(start).not.toHaveProperty('e4');
+    expect(end).toMatchObject({ e4: { pieceType: 'wP' }, m2: { pieceType: 'wP' }, e10: { pieceType: 'wP' } });
+    expect(end).not.toHaveProperty('e2');
+    expect(Object.keys(end)).toHaveLength(128);
+  });
+
   it('BNCH-2 shifts the order of the four builds each repeat and aggregates all three repeats per variant', async () => {
     const trials: BenchTrial[] = [];
     const rows: BenchRow[] = [];
@@ -192,14 +264,15 @@ describe('board benchmark', () => {
       { scenario: 'S1', variant: 'drag', work: { median: 0.01, p95: 1, max: 3 }, frameMedian: 16.6, longFrames: 2 },
     ];
 
-    const [markdown, json, tail] = boardBenchReport(device, rows).split('```');
+    const [markdown, json, tail] = boardBenchReport(device, rows, 16).split('```');
     if (json === undefined) throw new Error('The report is missing its JSON block.');
     expect(markdown).toContain('Test Browser · Logical cores: 8 · DPR: 2');
+    expect(markdown).toContain('Board size: 16×16');
     expect(markdown).toContain('| S1 | stock | 3.25 | 10.00 | 21.00 | 18.18 | 0 |');
     expect(markdown).toContain('| S1 | optimized | 2.00 | 4.78 | 18.00 | 17.00 | N/A |');
     expect(markdown).toContain('| S1 | drag | 0.01 | 1.00 | 3.00 | 16.60 | 2 |');
     expect(json).toMatch(/^json\n/);
-    expect(JSON.parse(json.slice(5))).toEqual({ device, rows });
+    expect(JSON.parse(json.slice(5))).toEqual({ device, boardSize: 16, rows });
     expect(tail).toBe('\n');
   });
 });

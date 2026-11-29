@@ -1,4 +1,4 @@
-import type { BenchRow, BenchVariant } from './bench.ts';
+import type { BenchRow, BenchVariant, BoardSize } from './bench.ts';
 
 export type BenchDevice = {
   userAgent: string;
@@ -39,17 +39,18 @@ export function resultCells(row: BenchRow): [string, string, string, string, str
   ];
 }
 
-export function boardBenchReport(device: BenchDevice, rows: readonly BenchRow[]): string {
+export function boardBenchReport(device: BenchDevice, rows: readonly BenchRow[], boardSize: BoardSize): string {
   const tableRow = (cells: string[]) => `| ${cells.join(' | ')} |`;
   return [
     deviceLine(device),
+    `Board size: ${boardSize}×${boardSize}`,
     '',
     tableRow(RESULT_COLUMNS),
     tableRow(RESULT_COLUMNS.map(() => '---')),
     ...rows.map((row) => tableRow(resultCells(row))),
     '',
     '```json',
-    JSON.stringify({ device, rows }, null, 2),
+    JSON.stringify({ device, boardSize, rows }, null, 2),
     '```',
     '',
   ].join('\n');

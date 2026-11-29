@@ -1,17 +1,20 @@
 import { Chess, SQUARES } from 'chess.js';
-import type { Square } from 'chess.js';
+import { columnIndexToChessColumn, fenStringToPositionObject } from 'react-chessboard-stock';
+import type { PositionDataType } from 'react-chessboard-stock';
 
+export const BOARD_SIZES = [8, 16] as const;
 export const SCENARIOS = ['S1', 'S2', 'S3', 'S4', 'S5'] as const;
 export const VARIANTS = ['stock', 'optimized', 'drag', 'handlers'] as const;
 export const REPEATS = 3;
 
+export type BoardSize = (typeof BOARD_SIZES)[number];
 export type BenchScenario = (typeof SCENARIOS)[number];
 export type BenchVariant = (typeof VARIANTS)[number];
 export type BenchTrial = { scenario: BenchScenario; variant: BenchVariant; repeat: number };
 export type BenchFrame =
-  | { kind: 'position'; position: string }
+  | { kind: 'position'; position: string | PositionDataType }
   | { kind: 'parent'; counter: number; inlineOptions: boolean }
-  | { kind: 'highlight'; square: Square };
+  | { kind: 'highlight'; square: string };
 
 type Summary = { median: number; p95: number; max: number };
 export type BenchSample = { workTimes: number[]; frameTimes: number[]; longFrames: number | null };
@@ -32,14 +35,52 @@ export const DRAG_PATH = ['e2', 'e3', 'd3', 'c3', 'c4', 'd4', 'e4'] as const;
 export const DRAG_REPEATS = 10;
 export const DROP_POSITION = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
 
-export function framesFor(scenario: Exclude<BenchScenario, 'S5'>): BenchFrame[] {
+function tilePosition(fen: string): PositionDataType {
+  const position: PositionDataType = {};
+  for (const [square, piece] of Object.entries(fenStringToPositionObject(fen, 8, 8))) {
+    const column = square.charCodeAt(0) - 'a'.charCodeAt(0);
+    const rightFile = columnIndexToChessColumn(column + 8, 16, 'white');
+    const lowerRank = Number(square.slice(1));
+    const upperRank = lowerRank + 8;
+    position[square] = piece;
+    position[`${rightFile}${lowerRank}`] = piece;
+    position[`${square[0]}${upperRank}`] = piece;
+    position[`${rightFile}${upperRank}`] = piece;
+  }
+  return position;
+}
+
+const START_POSITION = new Chess().fen();
+const LARGE_START_POSITION = tilePosition(START_POSITION);
+const { e2: dragPawn = { pieceType: 'wP' }, ...largePositionWithoutPawn } = LARGE_START_POSITION;
+const LARGE_DROP_POSITION = { ...largePositionWithoutPawn, e4: dragPawn };
+
+export function dragPositionFor(size: BoardSize, didDrop: boolean): string | PositionDataType {
+  if (size === 8) return didDrop ? DROP_POSITION : START_POSITION;
+  return didDrop ? LARGE_DROP_POSITION : LARGE_START_POSITION;
+}
+
+function highlightSquares(size: BoardSize): string[] {
+  if (size === 8) return SQUARES.slice(0, 50);
+  // Advancing five squares at a time visits every rank and file in 50 steps.
+  return Array.from({ length: 50 }, (_, index) => {
+    const offset = index * 5;
+    const file = columnIndexToChessColumn(offset % size, size, 'white');
+    return `${file}${Math.floor(offset / size) + 1}`;
+  });
+}
+
+export function framesFor(scenario: Exclude<BenchScenario, 'S5'>, size: BoardSize = 8): BenchFrame[] {
   if (scenario === 'S1') {
     const chess = new Chess();
     chess.loadPgn(REPLAY_PGN, { strict: true });
-    return chess.history({ verbose: true }).map(({ after }) => ({ kind: 'position', position: after }));
+    return chess.history({ verbose: true }).map(({ after }) => ({
+      kind: 'position',
+      position: size === 16 ? tilePosition(after) : after,
+    }));
   }
   if (scenario === 'S4') {
-    return SQUARES.slice(0, 50).map((square) => ({ kind: 'highlight', square }));
+    return highlightSquares(size).map((square) => ({ kind: 'highlight', square }));
   }
   return Array.from({ length: 100 }, (_, index) => ({
     kind: 'parent',
@@ -68,17 +109,19 @@ export async function runBenchmark(
   scenarios: readonly BenchScenario[],
   measure: (trial: BenchTrial) => Promise<BenchSample>,
   onRow: (row: BenchRow) => void,
+  size: BoardSize = 8,
 ): Promise<string | null> {
+  const variants: readonly BenchVariant[] = size === 16 ? ['stock', 'handlers'] : VARIANTS;
   for (const scenario of scenarios) {
     const samples: Record<BenchVariant, BenchSample[]> = { stock: [], optimized: [], drag: [], handlers: [] };
     try {
       for (let repeat = 1; repeat <= REPEATS; repeat += 1) {
-        const shift = (repeat - 1) % VARIANTS.length;
-        for (const variant of [...VARIANTS.slice(shift), ...VARIANTS.slice(0, shift)]) {
+        const shift = (repeat - 1) % variants.length;
+        for (const variant of [...variants.slice(shift), ...variants.slice(0, shift)]) {
           samples[variant].push(await measure({ scenario, variant, repeat }));
         }
       }
-      for (const variant of VARIANTS) {
+      for (const variant of variants) {
         const finished = samples[variant];
         const work = summarizeTimes(finished.flatMap(({ workTimes }) => workTimes));
         const { median: frameMedian } = summarizeTimes(finished.flatMap(({ frameTimes }) => frameTimes));

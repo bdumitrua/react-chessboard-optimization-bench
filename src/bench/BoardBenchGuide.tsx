@@ -4,7 +4,7 @@ import { VARIANT_LABELS } from './report.ts';
 const SCENARIO_DETAILS: Record<BenchScenario, { what: string; checks: string }> = {
   S1: {
     what: 'Replay the first 60 plies of Kasparov vs. Topalov (1999), one ply at a time, as when stepping through a game in analysis.',
-    checks: 'The cost of displaying a new position. Each move changes two to four squares, so only those squares need to render again.',
+    checks: 'The cost of displaying a new position. On the 16×16 board, each move plays in all four quadrants.',
   },
   S2: {
     what: 'Update a counter above the board 100 times while passing the same options object. This simulates updates to clocks, the move list, or the engine evaluation.',
@@ -15,7 +15,7 @@ const SCENARIO_DETAILS: Record<BenchScenario, { what: string; checks: string }> 
     checks: 'The cost of passing new functions whose behavior stays the same.',
   },
   S4: {
-    what: 'Move a highlight across 50 squares using squareStyles, as when showing the last move, a selected square, or a hint.',
+    what: 'Move a highlight across 50 squares using squareStyles. On the 16×16 board, it visits every file and rank.',
     checks: 'The cost of changing square styles. Only the previous and next highlighted squares need to render again.',
   },
   S5: {
@@ -43,9 +43,9 @@ export default function BoardBenchGuide() {
     <details className="guide">
       <summary>What the benchmark measures</summary>
       <p>
-        Each scenario runs on all four builds, three times. The starting build rotates each repeat to reduce the
-        effect of warming up the device. To see how the builds behave on slower devices, use a phone or select 4× or
-        6× CPU throttling in Chrome DevTools.
+        The 8×8 board runs all four builds. The 16×16 board compares stock and the full optimization to show how
+        the cost scales from 64 to 256 squares. Each scenario runs three times per build. The starting build rotates
+        each repeat to reduce the effect of warming up the device.
       </p>
       <section>
         <h2>Scenarios</h2>

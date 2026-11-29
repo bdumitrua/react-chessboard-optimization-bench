@@ -1,13 +1,14 @@
-import type { BenchRow } from './bench.ts';
+import type { BenchRow, BoardSize } from './bench.ts';
 import { RESULT_COLUMNS, VARIANT_LABELS, resultCells } from './report.ts';
 
-type Props = { rows: readonly BenchRow[] };
+type Props = { rows: readonly BenchRow[]; size: BoardSize };
 
-export default function BoardBenchResults({ rows }: Props) {
+export default function BoardBenchResults({ rows, size }: Props) {
+  const displayRows = rows.map((row) => ({ cells: resultCells(row), build: VARIANT_LABELS[row.variant] }));
   return (
-    <div className="results" role="region" aria-labelledby="results-caption" tabIndex={0}>
+    <div className="results panel" role="region" aria-labelledby="results-caption" tabIndex={0}>
       <table>
-        <caption id="results-caption">Benchmark results</caption>
+        <caption id="results-caption">Benchmark results · {size}×{size}</caption>
         <thead>
           <tr>
             {RESULT_COLUMNS.map((label) => (
@@ -16,20 +17,17 @@ export default function BoardBenchResults({ rows }: Props) {
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => {
-            const [, , workMedian, workP95, workMax, frameMedian, longFrames] = resultCells(row);
-            return (
-              <tr key={`${row.scenario}-${row.variant}`}>
-                <th scope="row">{row.scenario}</th>
-                <td>{VARIANT_LABELS[row.variant]}</td>
-                <td>{workMedian}</td>
-                <td>{workP95}</td>
-                <td>{workMax}</td>
-                <td>{frameMedian}</td>
-                <td>{longFrames}</td>
-              </tr>
-            );
-          })}
+          {displayRows.map(({ cells: [scenario, variant, workMedian, workP95, workMax, frameMedian, longFrames], build }) => (
+            <tr key={`${scenario}-${variant}`}>
+              <th scope="row">{scenario}</th>
+              <td>{build}</td>
+              <td>{workMedian}</td>
+              <td>{workP95}</td>
+              <td>{workMax}</td>
+              <td>{frameMedian}</td>
+              <td>{longFrames}</td>
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>

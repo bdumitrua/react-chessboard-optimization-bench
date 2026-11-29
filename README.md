@@ -1,6 +1,6 @@
 # React Chessboard Performance
 
-Compare react-chessboard 5.12.4 with three successive performance changes from the fork. The browser benchmark runs all four builds. Two Storybooks run the same React Profiler story against stock and the fork with all three changes.
+Compare react-chessboard 5.12.4 with three successive performance changes from the fork. The browser benchmark supports 8×8 and 16×16 boards. Two Storybooks run the same React Profiler story against stock and the fork with all three changes.
 
 ## Builds
 
@@ -36,7 +36,9 @@ Use the production build for all performance comparisons. For development, `npm 
 | S4 | Move a highlight across 50 squares using `squareStyles`. |
 | S5 | Drag the e2 pawn ten times through e3, d3, c3, c4, and d4 to e4. The board returns to its starting position between drags. |
 
-The browser benchmark runs each scenario three times per build. It rotates the build order on each repeat and pools the step times from the three repeats. **Copy report** copies device details and results as Markdown and JSON.
+The 8×8 browser benchmark runs S1 through S5 across all four builds. The 16×16 benchmark compares `stock` and `handlers` to show how costs scale with the number of squares. S1 replays the game in all four quadrants, S4 visits all 16 ranks and files, and S2, S3, and S5 keep the same scripted inputs.
+
+The browser benchmark runs each scenario three times per build. It rotates the build order on each repeat and pools the step times from the three repeats. **Copy report** copies the board size, device details, and results as Markdown and JSON.
 
 ## Measurements
 

@@ -4,10 +4,12 @@ import { Chessboard as OptimizedChessboard } from 'react-chessboard-opt';
 import { Chessboard as StockChessboard } from 'react-chessboard-stock';
 import type { ChessboardOptions } from 'react-chessboard-stock';
 
-import type { BenchFrame, BenchVariant } from './bench.ts';
+import { boardColors } from '../boardColors.ts';
+import { dragPositionFor, type BenchFrame, type BenchVariant, type BoardSize } from './bench.ts';
 
 type Props = {
   variant: BenchVariant;
+  size: BoardSize;
   frame: BenchFrame | null;
   onDrop?: ChessboardOptions['onPieceDrop'];
 };
@@ -21,6 +23,7 @@ const BOARDS = {
 
 // S2 gives each build this exact object on every parent update.
 const BASE_OPTIONS = {
+  ...boardColors,
   id: 'bench',
   showAnimations: false,
   // dnd-kit scrolls the page near the screen edge, which moves the squares under the scripted pointer (S5 on phones).
@@ -31,8 +34,18 @@ const BASE_OPTIONS = {
   onPieceClick: () => {},
 } satisfies ChessboardOptions;
 
-export default function BenchBoard({ variant, frame, onDrop }: Props) {
-  let options: ChessboardOptions = onDrop ? { ...BASE_OPTIONS, onPieceDrop: onDrop } : BASE_OPTIONS;
+const LARGE_OPTIONS = {
+  ...BASE_OPTIONS,
+  chessboardRows: 16,
+  chessboardColumns: 16,
+  position: dragPositionFor(16, false),
+  alphaNotationStyle: { fontSize: 10, right: 2 },
+  numericNotationStyle: { fontSize: 10, top: 0, left: 1 },
+} satisfies ChessboardOptions;
+
+function optionsFor(size: BoardSize, frame: BenchFrame | null, onDrop: Props['onDrop']): ChessboardOptions {
+  const base = size === 16 ? LARGE_OPTIONS : BASE_OPTIONS;
+  let options: ChessboardOptions = onDrop ? { ...base, onPieceDrop: onDrop } : base;
   if (frame?.kind === 'position') {
     options = { ...options, position: frame.position };
   } else if (frame?.kind === 'parent' && frame.inlineOptions) {
@@ -43,6 +56,11 @@ export default function BenchBoard({ variant, frame, onDrop }: Props) {
       squareStyles: { [frame.square]: { boxShadow: 'inset 0 0 0 4px var(--color-accent)' } },
     };
   }
+  return options;
+}
+
+export default function BenchBoard({ variant, size, frame, onDrop }: Props) {
+  const options = optionsFor(size, frame, onDrop);
   const Chessboard = BOARDS[variant];
   return <Chessboard options={options} />;
 }

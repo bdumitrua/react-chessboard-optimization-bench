@@ -44,6 +44,7 @@ async function settleOver(document: Document, square: string, point: Point) {
     dispatch(document, 'move', { x: point.x + (attempt % 2 === 0 ? 1 : 0), y: point.y });
     await afterPaint();
   }
+  return announcement(document).endsWith(hovered);
 }
 
 /** What was under the pointer when it was released, to explain a drop that missed e4. */
@@ -87,8 +88,12 @@ export async function dragAcrossBoard(root: HTMLElement, step: (change: () => vo
   const lastSquare = DRAG_PATH.at(-1);
   if (!lastTarget || !lastSquare) throw new Error('The drag path has no destination');
   const destination = center(lastTarget);
-  await settleOver(document, lastSquare, destination);
+  const isOverTarget = await settleOver(document, lastSquare, destination);
   const release = describeRelease(root, destination);
+  if (!isOverTarget) {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
+    throw new Error(`The drag never reached ${lastSquare} (${release}).`);
+  }
   await step(() => dispatch(document, 'up', destination));
   return release;
 }

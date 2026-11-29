@@ -5,6 +5,7 @@ import { flushSync } from 'react-dom';
 
 import { DRAG_PATH, DRAG_REPEATS, DROP_POSITION, framesFor, type BenchScenario } from '../src/bench/bench.ts';
 import { afterPaint } from '../src/bench/paint.ts';
+import { boardColors } from '../src/boardColors.ts';
 
 type Measurement = {
   commits: number;
@@ -14,6 +15,7 @@ type Measurement = {
 type Point = { x: number; y: number };
 
 const baseOptions: ChessboardOptions = {
+  ...boardColors,
   id: 'render-counts',
   showAnimations: false,
   allowAutoScroll: false,
