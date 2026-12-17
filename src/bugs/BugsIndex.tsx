@@ -14,9 +14,9 @@ export default function BugsIndex() {
         <a href="../">Overview</a>
         <h1>Bugs</h1>
         <p>
-          Bugs found in react-chessboard while reviewing the performance changes. Each page explains the bug, lists
-          steps to reproduce it by hand, puts the boards side by side, scripts the steps with buttons, and logs what
-          each board does.
+          Bugs found in react-chessboard while reviewing the performance changes. B pages are bugs on main, R pages
+          are our own bugs in the pull requests before review. Each page says in a few lines what goes wrong and how
+          to see it, puts the boards side by side, and keeps the cause, exact steps and code at the bottom.
         </p>
       </header>
       <ul className="bug-list">
@@ -25,7 +25,7 @@ export default function BugsIndex() {
             <h2>
               <a href={`./${bug.slug}/`}>{bug.id}: {bug.title}</a>
             </h2>
-            <p>{bug.status}</p>
+            <p>{bug.summary}</p>
             <p className="muted">{describeBoards(bug.builds.map((build) => BUILDS[build].tag))}</p>
           </li>
         ))}

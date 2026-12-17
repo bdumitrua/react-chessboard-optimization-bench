@@ -8,6 +8,12 @@ export type Bug = {
   /** The page lives at bugs/<slug>/. */
   slug: string;
   title: string;
+  /** The page's first lines: what goes wrong, in a sentence or two, with as few code names as possible. */
+  summary: string;
+  /** The shortest way to see it, naming the page's buttons. */
+  tryIt: string[];
+  /** One short line per board: what you see on it after tryIt. */
+  see: Partial<Record<BuildId, string>>;
   /** How sure we are from reading the code; the boards are the check. */
   status: string;
   /** What goes wrong, in plain words. */
@@ -34,6 +40,13 @@ export const BUGS: Bug[] = [
   {
     id: 'B1',
     slug: 'b1',
+    summary:
+      'On boards with more than 9 rows, a piece moving to row 10 or beyond slides the wrong way, and a pawn promoting there does not slide at all.',
+    tryIt: ['Press Move the rook a9 → a10 under each board.', 'Then press Promote the pawn c9 → c10.'],
+    see: {
+      stock: 'The rook slides down toward a1, then jumps up to a10. The pawn stands still, then turns into a queen.',
+      fixed: 'The rook slides one square up. The pawn slides to c10, then turns into a queen.',
+    },
     title: 'Moves past rank 9 slide the wrong way',
     status: 'Confirmed in the stock code.',
     problem:
@@ -59,6 +72,16 @@ export const BUGS: Bug[] = [
   {
     id: 'B2',
     slug: 'b2',
+    summary:
+      'If the opponent answers very quickly after you castle or promote, their move is shown, taken back for a moment, then shown again.',
+    tryIt: [
+      'Press Castle by drag, reply after 0.5 s under each board and watch Black\'s e-pawn.',
+      'For promotion, press Promote, reply after 0.5 s and watch the black king.',
+    ],
+    see: {
+      stock: 'The pawn starts moving to e5, jumps back to e7, then appears on e5.',
+      fixed: 'The pawn moves to e5 once.',
+    },
     title: 'A quick reply after castling or promotion is undone for a moment',
     status: 'Confirmed in the stock code.',
     problem:
@@ -84,6 +107,13 @@ export const BUGS: Bug[] = [
   {
     id: 'B3',
     slug: 'b3',
+    summary:
+      'Every click on the board tells the app that all arrows were removed, even when there were none. An app that keeps the arrows in its state redraws itself on every click.',
+    tryIt: ['Click five empty squares with a mouse, or press Click 5 empty squares.', 'Read the count under the board.'],
+    see: {
+      stock: '5 calls, each with an empty list of arrows.',
+      fixed: 'No calls.',
+    },
     title: 'onArrowsChange fires on every click, with no arrows',
     status: 'Confirmed in the stock code.',
     problem:
@@ -109,6 +139,13 @@ export const BUGS: Bug[] = [
   {
     id: 'B4',
     slug: 'b4',
+    summary:
+      'If the app passes the same position again as a new object (for example, it builds it on every render), the board erases the arrows you drew, and a piece that is moving jumps straight to its square.',
+    tryIt: ['Press Draw arrow e2 → e4, then Re-render parent.', 'Press Run the slide check.'],
+    see: {
+      stock: 'The arrow disappears. The pawn jumps to e4 half a second into its 3 s move.',
+      fixed: 'The arrow stays. The pawn moves for the full 3 s.',
+    },
     title: 'Re-rendering the parent erases arrows and cuts a slide short',
     status: 'Confirmed in the stock code, both symptoms.',
     problem:
@@ -135,6 +172,13 @@ export const BUGS: Bug[] = [
   {
     id: 'B5',
     slug: 'b5',
+    summary:
+      'If you move a piece while animations are off, the next move after turning them back on does not animate: it jumps.',
+    tryIt: ['Press 1. Drag e2 → e4 (or drag the pawn yourself).', 'Press 2. Turn animations on.', 'Press 3. Play 1... e5.'],
+    see: {
+      stock: 'The black pawn appears on e5 without moving.',
+      fixed: 'The black pawn slides from e7 to e5.',
+    },
     title: 'A drop with animations off cancels a later animation',
     status: 'Confirmed in a browser: the stock board shows no slide for 1... e5, the fixed board slides it.',
     problem:
@@ -160,6 +204,13 @@ export const BUGS: Bug[] = [
   {
     id: 'B6',
     slug: 'b6',
+    summary:
+      'Flipping the board while a piece is moving stops the move: the piece jumps to its square. Not fixed; the page shows it for reference.',
+    tryIt: ['Press Play 1. e4 and flip after 0.5 s under each board.'],
+    see: {
+      stock: 'The pawn jumps to e4 at the flip.',
+      fixed: 'The same.',
+    },
     title: 'Flipping the board during a slide',
     status: 'Not fixed: changing orientation sets the final position at once, so the slide is cut short rather than reversed.',
     problem:
@@ -187,6 +238,13 @@ export const BUGS: Bug[] = [
   {
     id: 'B7',
     slug: 'b7',
+    summary:
+      'For a piece taken from the row of spare pieces, two callbacks describe its square differently: canDragPiece gets the piece name (wN), onPieceDrag gets nothing (null). Not fixed: it is a question of how the API should work.',
+    tryIt: ['Press Drag the spare knight to d4.', 'Compare the two lines under the board.'],
+    see: {
+      stock: 'canDragPiece shows \'wN\', onPieceDrag shows null.',
+      fixed: 'The same.',
+    },
     title: 'canDragPiece and onPieceDrag disagree on a spare piece\'s square',
     status:
       'Not fixed: API design question (canDragPiece and onPieceClick get the piece type, onPieceDrag gets null); left to the maintainer.',
@@ -214,6 +272,16 @@ export const BUGS: Bug[] = [
   {
     id: 'B8',
     slug: 'b8',
+    summary:
+      'If you castle while the opponent\'s move is still animating, their move is undone on screen until your castling finishes: their piece goes back, and the piece it took comes back.',
+    tryIt: [
+      'Press Run under each board.',
+      'By hand: press Opponent plays 4... Bxc3, and while the bishop moves, drag the white king from e1 to g1.',
+    ],
+    see: {
+      stock: 'While White castles, the black bishop is back on b4 and the white knight is back on c3.',
+      fixed: 'The bishop stays on c3 while White castles.',
+    },
     title: 'Castling during the opponent\'s slide undoes the opponent\'s move for a moment',
     status: 'Confirmed in the stock code; not verified in a browser yet.',
     problem:
@@ -239,6 +307,13 @@ export const BUGS: Bug[] = [
   {
     id: 'B9',
     slug: 'b9',
+    summary:
+      'If the app accepts a dropped piece but then does not make the move (you cancel a promotion, or the server refuses it), the board still remembers the drop. The opponent\'s next move then appears without animation, or is drawn with your refused piece still on the board.',
+    tryIt: ['Press Run single move under each board.', 'Then press Run castling.'],
+    see: {
+      stock: 'Single move: Black\'s pawn appears on e5 without moving. Castling: the refused white knight is drawn on c3 while Black castles.',
+      fixed: 'Single move: the pawn slides to e5. Castling: the knight stays on b1.',
+    },
     title: 'A drop the app did not apply makes the next move jump',
     status: 'Confirmed in the stock code; not verified in a browser yet.',
     problem:
@@ -266,6 +341,13 @@ export const BUGS: Bug[] = [
   {
     id: 'B10',
     slug: 'b10',
+    summary:
+      'If a new position is shown at once while another piece is still moving (you drop a piece, or animations are off), the board does not clean up the interrupted move. A piece can stay drawn on the wrong square, or a move already made plays a second time.',
+    tryIt: ['Press Run drop under each board.', 'Then press Run animations.'],
+    see: {
+      stock: 'Drop: the bishop you put on d4 is drawn on f5, on top of the knight. Animations: the black pawn goes back to e7 and moves to e5 again.',
+      fixed: 'Drop: the bishop stands on d4. Animations: only the knight moves.',
+    },
     title: 'A position applied at once leaves a cut-short slide behind',
     status: 'Confirmed in the stock code, both symptoms; not verified in a browser yet.',
     problem:
@@ -294,6 +376,13 @@ export const BUGS: Bug[] = [
   {
     id: 'R1',
     slug: 'r1',
+    summary:
+      'Our bug, in PRs #242 and #243 before review: a canDragPiece that checks whose turn it is stops updating after the first move. After White moves, Black still cannot drag and White still can.',
+    tryIt: ['Press Play 1. e4 under each board.', 'Try to drag a black pawn, or read the line under the board.'],
+    see: {
+      handlers: 'Black\'s pieces cannot be dragged, White\'s can.',
+      handlersReviewed: 'Only Black can drag after 1. e4.',
+    },
     title: 'A stable canDragPiece goes stale after a move (our regression)',
     status: 'Not on main: a regression in the handlers build before review.',
     problem:
@@ -316,6 +405,17 @@ export const BUGS: Bug[] = [
   {
     id: 'R2',
     slug: 'r2',
+    summary:
+      'Our bug, in PRs #242 and #243 before review: with dragActivationDistance set to 0, tapping a piece on a phone counts as a drag and also as a click on its square. On main it counts only as a drag.',
+    tryIt: [
+      'On a phone: press Reset, then tap the white pawn on e2 with your finger.',
+      'On a computer: press Tap e2 (pointer and touch events).',
+    ],
+    see: {
+      optimized: 'Red line: a click on e2 after every tap.',
+      optimizedReviewed: 'Green line: only the drag, as on main.',
+      stock: 'Green line: only the drag.',
+    },
     title: 'A touch on a piece also counts as a click (our regression)',
     status:
       'Not on main: a regression in opt and handlers before review. 302a271 fixed it only for touch events without pointer events; fb10874 fixes it for the order browsers use (pointerdown first). Confirmed on an Android phone: three finger taps on e2 gave three onSquareClick calls on opt and none on opt-reviewed and stock.',

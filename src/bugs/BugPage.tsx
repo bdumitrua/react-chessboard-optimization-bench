@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 
 import { BUILDS, commitLabel } from '../builds.ts';
+import BugDetails from './BugDetails.tsx';
 import type { Bug, BugId } from './catalog.ts';
 import type { DemoProps } from './DemoParts.tsx';
 import B1Demo from './demos/B1.tsx';
@@ -31,53 +32,33 @@ const DEMOS: Record<BugId, ComponentType<DemoProps>> = {
   R2: R2Demo,
 };
 
-export default function BugPage({ bug }: { bug: Bug }) {
+type Props = { bug: Bug };
+
+export default function BugPage({ bug }: Props) {
   const Demo = DEMOS[bug.id];
-  const first = bug.builds[0];
   return (
     <>
       <header className="page-header">
         <a href="../">All bugs</a>
         <h1>{bug.id}: {bug.title}</h1>
-        <p>{bug.status}</p>
+        <p>{bug.summary}</p>
       </header>
-      <section className="panel bug-facts" aria-label="About the bug">
+      <section className="panel bug-facts" aria-label="Try it">
         <div>
-          <h2>What goes wrong</h2>
-          <p>{bug.problem}</p>
-        </div>
-        <div>
-          <h2>Why</h2>
-          <p>{bug.cause}</p>
-        </div>
-        <div>
-          <h2>Steps on the first board{first ? ` (${BUILDS[first].tag})` : ''}</h2>
+          <h2>Try it</h2>
           <ol>
-            {bug.steps.map((step) => (
+            {bug.tryIt.map((step) => (
               <li key={step}>{step}</li>
             ))}
           </ol>
-          {bug.scripted && <p className="muted bug-scripted">Scripted: {bug.scripted}</p>}
         </div>
         <div>
-          <h2>What to look for</h2>
+          <h2>What you will see</h2>
           <ul>
             {bug.builds.map((build) => (
               <li key={build}>
-                <strong>{BUILDS[build].tag}:</strong> {bug.lookFor[build]}
+                <strong>{BUILDS[build].tag}:</strong> {bug.see[build]}
               </li>
-            ))}
-          </ul>
-        </div>
-        <div>
-          <h2>Fixed in</h2>
-          <p>{bug.fix}</p>
-        </div>
-        <div>
-          <h2>Code</h2>
-          <ul>
-            {bug.code.map((line) => (
-              <li key={line}><code>{line}</code></li>
             ))}
           </ul>
         </div>
@@ -95,6 +76,7 @@ export default function BugPage({ bug }: { bug: Bug }) {
           </section>
         ))}
       </div>
+      <BugDetails bug={bug} />
     </>
   );
 }

@@ -21,9 +21,13 @@ describe('bug pages', () => {
 
   it('explains every bug and says what to look for on each of its boards', () => {
     for (const bug of BUGS) {
-      for (const text of [bug.problem, bug.cause, bug.fix, ...bug.steps, ...bug.code]) expect(text).not.toBe('');
+      for (const text of [bug.summary, bug.problem, bug.cause, bug.fix, ...bug.tryIt, ...bug.steps, ...bug.code]) {
+        expect(text).not.toBe('');
+      }
+      expect(bug.tryIt.length).toBeGreaterThanOrEqual(1);
       expect(bug.builds.length).toBeGreaterThanOrEqual(2);
       expect(new Set(bug.builds).size).toBe(bug.builds.length);
+      expect(Object.keys(bug.see).sort()).toEqual([...bug.builds].sort());
       expect(Object.keys(bug.lookFor).sort()).toEqual([...bug.builds].sort());
       expect(JSON.stringify(bug)).not.toContain(EM_DASH);
     }
