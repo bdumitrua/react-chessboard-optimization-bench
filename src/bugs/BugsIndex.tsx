@@ -1,6 +1,14 @@
 import { BUILDS } from '../builds.ts';
-import { BUGS, bugById } from './catalog.ts';
+import { BUGS, bugById, bugHeading, type SeverityLevel } from './catalog.ts';
 import { FINDINGS } from './findings.ts';
+
+/** Bugs on main from the most to the least severe, then our own regressions, which have no severity. */
+const GROUPS: readonly { title: string; level: SeverityLevel | undefined }[] = [
+  { title: 'High severity', level: 'high' },
+  { title: 'Medium severity', level: 'medium' },
+  { title: 'Low severity', level: 'low' },
+  { title: 'Our regressions in the PRs before review (fixed)', level: undefined },
+];
 
 // Build tags contain commas ("opt, reviewed"), so three or more are joined with a middle dot.
 function describeBoards(tags: readonly string[]): string {
@@ -19,17 +27,23 @@ export default function BugsIndex() {
           to see it, puts the boards side by side, and keeps the cause, exact steps and code at the bottom.
         </p>
       </header>
-      <ul className="bug-list">
-        {BUGS.map((bug) => (
-          <li key={bug.id} className="panel">
-            <h2>
-              <a href={`./${bug.slug}/`}>{bug.id}: {bug.title}</a>
-            </h2>
-            <p>{bug.summary}</p>
-            <p className="muted">{describeBoards(bug.builds.map((build) => BUILDS[build].tag))}</p>
-          </li>
-        ))}
-      </ul>
+      {GROUPS.map(({ title, level }) => (
+        <section key={title} className="bug-group" aria-label={title}>
+          <h2>{title}</h2>
+          <ul className="bug-list">
+            {BUGS.filter((bug) => bug.severity?.level === level).map((bug) => (
+              <li key={bug.id} className="panel">
+                <h3>
+                  <a href={`./${bug.slug}/`}>{bugHeading(bug)}</a>
+                </h3>
+                <p>{bug.summary}</p>
+                {bug.severity && <p className="muted">{bug.severity.why}</p>}
+                <p className="muted">{describeBoards(bug.builds.map((build) => BUILDS[build].tag))}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
       <section className="findings" aria-labelledby="findings-title">
         <h2 id="findings-title">Review findings</h2>
         <p className="muted">

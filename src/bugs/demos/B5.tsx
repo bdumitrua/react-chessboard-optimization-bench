@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import type { PieceDropHandlerArgs } from 'react-chessboard-stock';
 
 import { dragAlong } from '../../bench/drag.ts';
+import { afterPaint } from '../../bench/paint.ts';
 import { firstSlide, type Snapshot } from '../../board/squares.ts';
 import { boardColors } from '../../boardColors.ts';
 import {
@@ -9,17 +11,21 @@ import {
   AFTER_E5,
   DemoBoard,
   EventLog,
-  paintedStep,
   sleep,
   START_FEN,
   useBusy,
   Verdict,
+  visibleStep,
+  whitePiecesOnly,
   type DemoProps,
 } from '../DemoParts.tsx';
+import { usePageRun } from '../pageRuns.ts';
 import { useLog, useStoreValue, type Store } from '../store.ts';
 import { useBoardRecorder } from '../useBoardRecorder.ts';
 
+/** Slowed down from the default 0.3 s so the slide, or its absence, is easy to see. */
 const DURATION = 2000;
+const STEP_PAUSE = 700;
 const INITIAL = { key: 0, position: START_FEN, animations: false, dropped: false, played: false };
 
 function SlideResult({ snapshots, played }: { snapshots: Store<readonly Snapshot[]>; played: boolean }) {
@@ -47,33 +53,41 @@ export default function B5Demo({ build, boardId }: DemoProps) {
     return true;
   }
 
-  function drag() {
-    run(async () => {
-      const element = root.current;
-      if (!element) throw new Error('The board was closed');
-      log.write('1. Drag e2 → e4 with showAnimations: false');
-      await dragAlong(element, ['e2', 'e3', 'e4'], paintedStep);
-    });
+  async function dragPawn() {
+    const element = root.current;
+    if (!element) throw new Error('The board was closed');
+    log.write('1. You drag e2 → e4 while animations are off');
+    await dragAlong(element, ['e2', 'e3', 'e4'], visibleStep);
   }
 
   function enableAnimations() {
     setBoard((current) => ({ ...current, animations: true }));
-    log.write(`2. showAnimations: true, ${DURATION} ms slides`);
+    log.write(`2. Animations on, moves slowed down to ${DURATION / 1000} s`);
   }
 
-  function playReply() {
-    run(async () => {
-      log.write('3. The page sets 1... e5');
-      watch(DURATION + 1000);
-      setBoard((current) => ({ ...current, position: AFTER_E5, played: true }));
-      await sleep(DURATION + 1000);
-    });
+  async function opponentReplies() {
+    log.write('3. The opponent plays 1... e5');
+    watch(DURATION + 1000);
+    setBoard((current) => ({ ...current, position: AFTER_E5, played: true }));
+    await sleep(DURATION + 1000);
   }
 
   function reset() {
-    setBoard((current) => ({ ...INITIAL, key: current.key + 1 }));
+    flushSync(() => setBoard((current) => ({ ...INITIAL, key: current.key + 1 })));
     log.restart();
   }
+
+  const runAll = () =>
+    run(async () => {
+      reset();
+      await afterPaint();
+      await dragPawn();
+      await sleep(STEP_PAUSE);
+      enableAnimations();
+      await sleep(STEP_PAUSE);
+      await opponentReplies();
+    });
+  usePageRun(boardId, 'run', runAll);
 
   return (
     <>
@@ -89,11 +103,12 @@ export default function B5Demo({ build, boardId }: DemoProps) {
           animationDurationInMs: DURATION,
           allowDrawingArrows: false,
           allowAutoScroll: false,
+          canDragPiece: whitePiecesOnly,
           onPieceDrop,
         }}
       />
       <div className="actions">
-        <button type="button" className="control" disabled={busy || board.dropped} onClick={drag}>
+        <button type="button" className="control" disabled={busy || board.dropped} onClick={() => run(dragPawn)}>
           1. Drag e2 → e4
         </button>
         <button type="button" className="control" disabled={busy || board.animations} onClick={enableAnimations}>
@@ -103,10 +118,11 @@ export default function B5Demo({ build, boardId }: DemoProps) {
           type="button"
           className="control"
           disabled={busy || !board.dropped || !board.animations || board.played}
-          onClick={playReply}
+          onClick={() => run(opponentReplies)}
         >
-          3. Play 1... e5
+          3. Opponent plays 1... e5
         </button>
+        <button type="button" className="control secondary" disabled={busy} onClick={runAll}>Run all</button>
         <button type="button" className="control secondary" disabled={busy} onClick={reset}>Reset</button>
       </div>
       <SlideResult snapshots={snapshots} played={board.played} />

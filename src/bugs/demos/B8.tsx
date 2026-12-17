@@ -7,11 +7,13 @@ import { dragAlong } from '../../bench/drag.ts';
 import { afterPaint } from '../../bench/paint.ts';
 import type { Snapshot } from '../../board/squares.ts';
 import { boardColors } from '../../boardColors.ts';
-import { DemoBoard, EventLog, paintedStep, sleep, useBusy, Verdict, type DemoProps } from '../DemoParts.tsx';
+import { DemoBoard, EventLog, sleep, useBusy, Verdict, visibleStep, whitePiecesOnly, type DemoProps } from '../DemoParts.tsx';
+import { usePageRun } from '../pageRuns.ts';
 import { B8, tryMove } from '../positions.ts';
 import { useLog, useStoreValue, type Store } from '../store.ts';
 import { useBoardRecorder } from '../useBoardRecorder.ts';
 
+/** Slowed down from the default 0.3 s, so there is time to castle by hand while the bishop moves. */
 const DURATION = 3000;
 const DRAG_DELAY = 400;
 const WATCH = 2 * DURATION + 1500;
@@ -62,7 +64,7 @@ export default function B8Demo({ build, boardId }: DemoProps) {
     return true;
   }
 
-  function runScript() {
+  const runAll = () =>
     run(async () => {
       reset();
       await afterPaint();
@@ -70,10 +72,10 @@ export default function B8Demo({ build, boardId }: DemoProps) {
       await sleep(DRAG_DELAY);
       const element = root.current;
       if (!element) throw new Error('The board was closed');
-      await dragAlong(element, [B8.castle.from, 'f1', B8.castle.to], paintedStep);
+      await dragAlong(element, [B8.castle.from, 'f1', B8.castle.to], visibleStep);
       await sleep(DURATION + 500);
     });
-  }
+  usePageRun(boardId, 'run', runAll);
 
   return (
     <>
@@ -88,6 +90,7 @@ export default function B8Demo({ build, boardId }: DemoProps) {
           animationDurationInMs: DURATION,
           allowDrawingArrows: false,
           allowAutoScroll: false,
+          canDragPiece: whitePiecesOnly,
           onPieceDrop,
         }}
       />
@@ -95,7 +98,7 @@ export default function B8Demo({ build, boardId }: DemoProps) {
         <button type="button" className="control" disabled={busy || board.played} onClick={opponentPlays}>
           Opponent plays 4... Bxc3
         </button>
-        <button type="button" className="control secondary" disabled={busy} onClick={runScript}>Run</button>
+        <button type="button" className="control secondary" disabled={busy} onClick={runAll}>Run</button>
         <button type="button" className="control secondary" disabled={busy} onClick={reset}>Reset</button>
       </div>
       <UndoResult snapshots={snapshots} played={board.played} />

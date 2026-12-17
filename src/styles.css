@@ -398,6 +398,8 @@ tbody tr.group-start > * { border-top: 2px solid var(--color-line); }
 .bug-facts .bug-scripted { margin-block-start: 0.5rem; }
 .bug-facts strong { font-weight: 650; }
 .bug-details > .bug-facts { padding: 0; }
+.bug-group { display: grid; gap: 0.75rem; }
+.clock { margin: 0 0 0.5rem; font-variant-numeric: tabular-nums; }
 
 /* Review findings on the bugs index: cards, so nothing scrolls sideways on a phone. */
 .findings { display: grid; gap: 0.875rem; }

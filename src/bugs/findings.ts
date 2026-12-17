@@ -96,22 +96,6 @@ export const FINDINGS: Finding[] = [
     page: 'B5',
   },
   {
-    id: 'B6',
-    finding: 'Flipping the board during a slide cuts the slide short.',
-    livedIn: 'main.',
-    fix: 'Not fixed: changing orientation sets the final position at once.',
-    demo: 'Page B6.',
-    page: 'B6',
-  },
-  {
-    id: 'B7',
-    finding: 'canDragPiece gets the piece type as a spare piece\'s square; onPieceDrag gets null.',
-    livedIn: 'main.',
-    fix: 'Not fixed: an API design question, left to the maintainer.',
-    demo: 'Page B7.',
-    page: 'B7',
-  },
-  {
     id: 'B8',
     finding: 'Castling by drag during the opponent\'s slide builds its intermediate board from the position before that move, so the move looks undone.',
     livedIn: 'main.',

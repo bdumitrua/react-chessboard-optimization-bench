@@ -6,13 +6,28 @@ import { dragAlong } from '../../bench/drag.ts';
 import { afterPaint } from '../../bench/paint.ts';
 import { flickered, type Snapshot } from '../../board/squares.ts';
 import { boardColors } from '../../boardColors.ts';
-import { DemoBoard, EventLog, paintedStep, sleep, useBusy, useTimers, Verdict, type DemoProps } from '../DemoParts.tsx';
-import { useLog, useStoreValue, type Store } from '../store.ts';
+import {
+  DEFAULT_DURATION,
+  DemoBoard,
+  EventLog,
+  sleep,
+  useBusy,
+  useTimers,
+  Verdict,
+  visibleStep,
+  whitePiecesOnly,
+  type DemoProps,
+} from '../DemoParts.tsx';
+import { usePageRun } from '../pageRuns.ts';
+import { useLog, useStore, useStoreValue, type Store } from '../store.ts';
 import { useBoardRecorder } from '../useBoardRecorder.ts';
 
-const DURATION = 2000;
-const REPLY_DELAY = 500;
-const WATCH = 2 * DURATION + REPLY_DELAY + 1000;
+/** Slow motion makes the flicker easy to see; normal speed is the library's default with an engine answering at once. */
+const PACES = {
+  slow: { duration: 2000, replyDelay: 500, text: 'slow motion: moves take 2 s, the reply comes 0.5 s after yours' },
+  normal: { duration: DEFAULT_DURATION, replyDelay: 100, text: 'normal speed: moves take 0.3 s, the reply comes 0.1 s after yours' },
+};
+type Pace = keyof typeof PACES;
 
 // White can castle short; the reply is 1... e5.
 const CASTLE_START = 'rnbqkbnr/pppppppp/8/8/8/5NP1/PPPPPPBP/RNBQK2R w KQkq - 0 1';
@@ -24,30 +39,47 @@ const PROMOTED = '1Q6/8/6k1/8/8/8/8/4K3 b - - 0 1';
 const PROMOTION_REPLY = '1Q6/8/8/5k2/8/8/8/4K3 w - - 1 2';
 
 const FLOWS = {
-  castle: {
-    label: 'Castle by drag, reply after 0.5 s',
-    start: CASTLE_START,
-    reply: { square: 'e5', piece: 'bP', text: 'the e-pawn' },
-  },
-  promotion: {
-    label: 'Promote, reply after 0.5 s',
-    start: PROMOTION_START,
-    reply: { square: 'f5', piece: 'bK', text: 'the black king' },
-  },
+  castle: { label: 'Castle', name: 'Castling', start: CASTLE_START, reply: { square: 'e5', piece: 'bP', text: 'the e-pawn' } },
+  promotion: { label: 'Promote', name: 'Promotion', start: PROMOTION_START, reply: { square: 'f5', piece: 'bK', text: 'the black king' } },
 };
 type Flow = keyof typeof FLOWS;
 
-function ReplyResult({ snapshots, flow }: { snapshots: Store<readonly Snapshot[]>; flow: Flow | null }) {
-  const seen = useStoreValue(snapshots);
-  if (!flow || seen.length === 0) return <Verdict state="neutral">Run a move to see whether the reply is undone.</Verdict>;
-  const { square, piece, text } = FLOWS[flow].reply;
-  const undone = flickered(seen.map(({ heading }) => heading[square] === piece));
+function watchTime(pace: Pace): number {
+  return 2 * PACES[pace].duration + PACES[pace].replyDelay + 1000;
+}
+
+/** A situation that finished earlier in the same run, kept so that both show after the run. */
+type Earlier = { flow: Flow; undone: boolean } | null;
+
+function undoneIn(seen: readonly Snapshot[], flow: Flow): boolean {
+  const { square, piece } = FLOWS[flow].reply;
+  return flickered(seen.map(({ heading }) => heading[square] === piece));
+}
+
+function FlowVerdict({ flow, undone }: { flow: Flow; undone: boolean }) {
+  const { name, reply } = FLOWS[flow];
+  const { square, text } = reply;
   return (
     <Verdict state={undone ? 'bad' : 'ok'}>
       {undone
-        ? `The reply was undone: ${text} was drawn heading to ${square}, back on its old square, then on ${square} again.`
-        : `The reply was not undone: ${text} went to ${square} once.`}
+        ? `${name}. The reply was undone: ${text} was drawn heading to ${square}, back on its old square, then on ${square} again.`
+        : `${name}. The reply was not undone: ${text} went to ${square} once.`}
     </Verdict>
+  );
+}
+
+type ResultProps = { snapshots: Store<readonly Snapshot[]>; earlier: Store<Earlier>; flow: Flow | null };
+
+function ReplyResult({ snapshots, earlier, flow }: ResultProps) {
+  const seen = useStoreValue(snapshots);
+  const before = useStoreValue(earlier);
+  const current = flow && seen.length > 0 ? <FlowVerdict flow={flow} undone={undoneIn(seen, flow)} /> : null;
+  if (!before && !current) return <Verdict state="neutral">Run a move to see whether the reply is undone.</Verdict>;
+  return (
+    <>
+      {before && <FlowVerdict flow={before.flow} undone={before.undone} />}
+      {current}
+    </>
   );
 }
 
@@ -55,67 +87,79 @@ export default function B2Demo({ build, boardId }: DemoProps) {
   const root = useRef<HTMLDivElement>(null);
   const log = useLog();
   const { watch, snapshots } = useBoardRecorder(root, log);
+  const earlier = useStore<Earlier>(() => null);
   const [busy, run] = useBusy(log);
   const timers = useTimers();
-  const [board, setBoard] = useState({ key: 0, position: CASTLE_START });
+  const [board, setBoard] = useState({ key: 0, position: CASTLE_START, pace: 'slow' as Pace });
   const [flow, setFlow] = useState<Flow | null>(null);
 
-  function reply(position: string, text: string) {
+  function reply(position: string, text: string, pace: Pace) {
     timers.later(() => {
       setBoard((current) => ({ ...current, position }));
       log.write(text);
-    }, REPLY_DELAY);
+    }, PACES[pace].replyDelay);
   }
 
   function onPieceDrop({ sourceSquare, targetSquare }: PieceDropHandlerArgs): boolean {
     if (board.position !== CASTLE_START || sourceSquare !== 'e1' || targetSquare !== 'g1') return false;
     // A drag by hand starts the recorder here; the scripted drag starts it here too.
     setFlow('castle');
-    watch(WATCH);
+    watch(watchTime(board.pace));
     setBoard((current) => ({ ...current, position: CASTLED }));
-    log.write('King dropped on g1: the page sets the castled position');
-    reply(CASTLE_REPLY, 'Reply 1... e5 set');
+    log.write('You castled: the page sets the castled position');
+    reply(CASTLE_REPLY, 'The opponent replies 1... e5', board.pace);
     return true;
   }
 
-  async function restart(name: Flow) {
+  /** A follow-up situation keeps the log and the result of the one before, so a run shows both. */
+  async function restart(name: Flow, pace: Pace, followUp = false) {
     timers.clear();
+    snapshots.update(() => []);
     flushSync(() => {
-      setBoard((current) => ({ key: current.key + 1, position: FLOWS[name].start }));
+      setBoard((current) => ({ key: current.key + 1, position: FLOWS[name].start, pace }));
       setFlow(name);
     });
     await afterPaint();
-    log.restart();
-    log.write(`${FLOWS[name].label}; slides take ${DURATION} ms`);
+    if (!followUp) {
+      earlier.update(() => null);
+      log.restart();
+    }
+    log.write(`${FLOWS[name].label}, ${PACES[pace].text}`);
   }
 
   function reset() {
     timers.clear();
-    setBoard((current) => ({ key: current.key + 1, position: CASTLE_START }));
+    setBoard((current) => ({ key: current.key + 1, position: CASTLE_START, pace: 'slow' }));
     setFlow(null);
+    earlier.update(() => null);
     log.restart();
   }
 
-  function castle() {
-    run(async () => {
-      await restart('castle');
-      const element = root.current;
-      if (!element) throw new Error('The board was closed');
-      await dragAlong(element, ['e1', 'f1', 'g1'], paintedStep);
-      await sleep(WATCH);
-    });
+  async function castle(pace: Pace) {
+    await restart('castle', pace);
+    const element = root.current;
+    if (!element) throw new Error('The board was closed');
+    await dragAlong(element, ['e1', 'f1', 'g1'], visibleStep);
+    await sleep(watchTime(pace));
   }
 
-  function promote() {
-    run(async () => {
-      await restart('promotion');
-      watch(WATCH);
-      setBoard((current) => ({ ...current, position: PROMOTED }));
-      log.write('Position set: b7 → b8=Q');
-      reply(PROMOTION_REPLY, 'Reply Kg6-f5 set');
-      await sleep(WATCH);
-    });
+  async function promote(pace: Pace, followUp = false) {
+    await restart('promotion', pace, followUp);
+    watch(watchTime(pace));
+    setBoard((current) => ({ ...current, position: PROMOTED }));
+    log.write('Your pawn promotes: b7 → b8=Q');
+    reply(PROMOTION_REPLY, 'The opponent replies Kg6-f5', pace);
+    await sleep(watchTime(pace));
   }
+
+  usePageRun(boardId, 'normal-speed', () =>
+    run(async () => {
+      await castle('normal');
+      earlier.update(() => ({ flow: 'castle', undone: undoneIn(snapshots.get(), 'castle') }));
+      await sleep(800);
+      await promote('normal', true);
+    }),
+  );
 
   return (
     <>
@@ -127,18 +171,23 @@ export default function B2Demo({ build, boardId }: DemoProps) {
           ...boardColors,
           id: boardId,
           position: board.position,
-          animationDurationInMs: DURATION,
+          animationDurationInMs: PACES[board.pace].duration,
           allowDrawingArrows: false,
           allowAutoScroll: false,
+          canDragPiece: whitePiecesOnly,
           onPieceDrop,
         }}
       />
       <div className="actions">
-        <button type="button" className="control" disabled={busy} onClick={castle}>{FLOWS.castle.label}</button>
-        <button type="button" className="control" disabled={busy} onClick={promote}>{FLOWS.promotion.label}</button>
+        <button type="button" className="control" disabled={busy} onClick={() => run(() => castle('slow'))}>
+          Castle (slow motion)
+        </button>
+        <button type="button" className="control" disabled={busy} onClick={() => run(() => promote('slow'))}>
+          Promote (slow motion)
+        </button>
         <button type="button" className="control secondary" disabled={busy} onClick={reset}>Reset</button>
       </div>
-      <ReplyResult snapshots={snapshots} flow={flow} />
+      <ReplyResult snapshots={snapshots} earlier={earlier} flow={flow} />
       <EventLog store={log} />
     </>
   );

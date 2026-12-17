@@ -11,21 +11,24 @@ import { boardColors } from '../../boardColors.ts';
 import {
   DemoBoard,
   EventLog,
-  paintedStep,
   sleep,
   START_FEN,
   useBusy,
   useTimers,
   Verdict,
+  visibleStep,
+  whitePiecesOnly,
   type DemoProps,
 } from '../DemoParts.tsx';
+import { usePageRun } from '../pageRuns.ts';
 import { B10, fenAfter, tryMove } from '../positions.ts';
 import { useLog, useStore, useStoreValue, type Store } from '../store.ts';
 import { useBoardRecorder } from '../useBoardRecorder.ts';
 
+/** Slowed down from the default 0.3 s, so there is time to act while the knight moves. */
 const DURATION = 3000;
 const DRAG_DELAY = 400;
-const SKIP_DELAY = 500;
+const SKIP_DELAY = 1000;
 const { drop: DROP, skip: SKIP } = B10;
 const SKIP_POSITIONS = SKIP.moves.map((_, index) => fenAfter(SKIP.moves.slice(0, index + 1)));
 
@@ -128,7 +131,7 @@ export default function B10Demo({ build, boardId }: DemoProps) {
     setBoard((current) => ({ ...current, position, animations, step }));
   }
 
-  function runDrop() {
+  const runDrop = () =>
     run(async () => {
       setUp('drop');
       await afterPaint();
@@ -136,12 +139,12 @@ export default function B10Demo({ build, boardId }: DemoProps) {
       await sleep(DRAG_DELAY);
       const element = root.current;
       if (!element) throw new Error('The board was closed');
-      await dragAlong(element, [DROP.drop.from, 'c3', DROP.drop.to], paintedStep);
+      await dragAlong(element, [DROP.drop.from, 'c3', DROP.drop.to], visibleStep);
       await sleep(DURATION + 600);
     });
-  }
+  usePageRun(boardId, 'drop', runDrop);
 
-  function runSkip() {
+  const runSkip = () =>
     run(async () => {
       setUp('skip');
       await afterPaint();
@@ -152,7 +155,7 @@ export default function B10Demo({ build, boardId }: DemoProps) {
       skipStep(3);
       await sleep(DURATION + 1000);
     });
-  }
+  usePageRun(boardId, 'animations', runSkip);
 
   const { variant, step } = board;
   return (
@@ -169,6 +172,7 @@ export default function B10Demo({ build, boardId }: DemoProps) {
           animationDurationInMs: DURATION,
           allowDrawingArrows: false,
           allowAutoScroll: false,
+          canDragPiece: whitePiecesOnly,
           onPieceDrop,
         }}
       />

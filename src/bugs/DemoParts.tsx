@@ -37,8 +37,25 @@ export function formatArrows(arrows: readonly Arrow[]): string {
   return `[${arrows.map(({ startSquare, endSquare }) => `${startSquare}→${endSquare}`).join(', ')}]`;
 }
 
-/** Runs one script at a time for a board and writes a failure to its log. */
-export function useBusy(log: LogStore): [boolean, (task: () => Promise<void>) => void] {
+/** The library's default animationDurationInMs: pages that slow moves down say so. */
+export const DEFAULT_DURATION = 300;
+
+const VISIBLE_STEP_MS = 180;
+
+/** A scripted step slow enough to follow by eye: apply the input, paint, then pause. */
+export async function visibleStep(change: () => void) {
+  change();
+  await afterPaint();
+  await sleep(VISIBLE_STEP_MS);
+}
+
+/** Only White's pieces can be dragged: Black's moves come from the page's buttons, as an opponent's would. */
+export function whitePiecesOnly({ piece }: { piece: { pieceType: string } }): boolean {
+  return piece.pieceType.startsWith('w');
+}
+
+/** Runs one script at a time for a board and writes a failure to its log. The promise ends with the script. */
+export function useBusy(log: LogStore): [boolean, (task: () => Promise<void>) => Promise<void>] {
   const [busy, setBusy] = useState(false);
   const mounted = useRef(true);
   useEffect(() => {
@@ -47,10 +64,10 @@ export function useBusy(log: LogStore): [boolean, (task: () => Promise<void>) =>
       mounted.current = false;
     };
   }, []);
-  function run(task: () => Promise<void>) {
-    if (busy) return;
+  function run(task: () => Promise<void>): Promise<void> {
+    if (busy) return Promise.resolve();
     setBusy(true);
-    task()
+    return task()
       .catch((error: unknown) => log.write(`Script failed: ${error instanceof Error ? error.message : String(error)}`))
       .finally(() => {
         if (mounted.current) setBusy(false);

@@ -3,15 +3,28 @@ import { flushSync } from 'react-dom';
 import type { PieceDropHandlerArgs } from 'react-chessboard-stock';
 
 import { dragAlong } from '../../bench/drag.ts';
-import { afterPaint } from '../../bench/paint.ts';
 import { firstSlide, type Snapshot } from '../../board/squares.ts';
 import { boardColors } from '../../boardColors.ts';
-import { DemoBoard, EventLog, paintedStep, positionMap, sleep, useBusy, Verdict, type DemoProps } from '../DemoParts.tsx';
+import {
+  DemoBoard,
+  EventLog,
+  positionMap,
+  sleep,
+  useBusy,
+  Verdict,
+  visibleStep,
+  whitePiecesOnly,
+  type DemoProps,
+} from '../DemoParts.tsx';
+import { usePageRun } from '../pageRuns.ts';
 import { B9, fenAfter, type B9Variant } from '../positions.ts';
 import { useLog, useStoreValue, type Store } from '../store.ts';
 import { useBoardRecorder } from '../useBoardRecorder.ts';
 
+/** Slowed down from the default 0.3 s so the slide, or its absence, is easy to see. */
 const DURATION = 2000;
+/** A pause between the scripted steps, so they can be followed by eye. */
+const STEP_PAUSE = 1000;
 
 const VARIANTS: Record<B9Variant, { setUp: string; run: string; opponent: string }> = {
   single: { setUp: 'Set up: single move', run: 'Run single move', opponent: '1... e5' },
@@ -71,18 +84,21 @@ export default function B9Demo({ build, boardId }: DemoProps) {
   }
 
   function runVariant(variant: B9Variant) {
-    run(async () => {
+    return run(async () => {
       setUp(variant);
-      await afterPaint();
+      await sleep(STEP_PAUSE);
       const element = root.current;
       if (!element) throw new Error('The board was closed');
       const { from, to } = B9[variant].drop;
-      await dragAlong(element, [from, to], paintedStep);
-      await afterPaint();
+      await dragAlong(element, [from, to], visibleStep);
+      await sleep(STEP_PAUSE);
       opponentPlays(variant);
       await sleep(DURATION + 1000);
     });
   }
+
+  usePageRun(boardId, 'single', () => runVariant('single'));
+  usePageRun(boardId, 'castling', () => runVariant('castling'));
 
   return (
     <>
@@ -97,6 +113,7 @@ export default function B9Demo({ build, boardId }: DemoProps) {
           animationDurationInMs: DURATION,
           allowDrawingArrows: false,
           allowAutoScroll: false,
+          canDragPiece: whitePiecesOnly,
           onPieceDrop,
         }}
       />

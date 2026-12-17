@@ -1,22 +1,29 @@
 import type { BuildId } from '../builds.ts';
 
-export const BUG_IDS = ['B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7', 'B8', 'B9', 'B10', 'R1', 'R2'] as const;
+/** Bugs on main from the most to the least severe, then our own regressions. */
+export const BUG_IDS = ['B4', 'B2', 'B9', 'B10', 'B8', 'B5', 'B3', 'B1', 'R1', 'R2'] as const;
 export type BugId = (typeof BUG_IDS)[number];
+
+export type SeverityLevel = 'high' | 'medium' | 'low';
 
 export type Bug = {
   id: BugId;
   /** The page lives at bugs/<slug>/. */
   slug: string;
   title: string;
+  /** Bugs on main only: how bad it is for an app that uses the board, and why. */
+  severity?: { level: SeverityLevel; why: string };
   /** The page's first lines: what goes wrong, in a sentence or two, with as few code names as possible. */
   summary: string;
   /** The shortest way to see it, naming the page's buttons. */
   tryIt: string[];
+  /** Buttons at the top of the page that run one of the boards' scripts on every board in turn. */
+  pageRuns?: readonly { name: string; label: string }[];
   /** One short line per board: what you see on it after tryIt. */
   see: Partial<Record<BuildId, string>>;
-  /** How sure we are from reading the code; the boards are the check. */
+  /** How sure we are: the code, a browser check, a phone. */
   status: string;
-  /** What goes wrong, in plain words. */
+  /** What goes wrong, in detail. */
   problem: string;
   /** Why it goes wrong: the code path, in a sentence or two. */
   cause: string;
@@ -26,7 +33,7 @@ export type Bug = {
   scripted?: string;
   /** What to look for on each board, keyed by build; every board of the page has one. */
   lookFor: Partial<Record<BuildId, string>>;
-  /** The build or branch that fixes it, or why it is not fixed. */
+  /** The build or branch that fixes it. */
   fix: string;
   /** Where the code is, on the fork's main branch unless the entry says otherwise. */
   code: string[];
@@ -35,11 +42,322 @@ export type Bug = {
 };
 
 const STOCK_AND_FIXED = ['stock', 'fixed'] as const satisfies readonly BuildId[];
+const BOTH_BOARDS = [{ name: 'run', label: 'Run on both boards' }] as const;
+
+/** The page title: id, severity for a bug on main, and the title. */
+export function bugHeading(bug: Bug): string {
+  return `${bug.id}${bug.severity ? ` (${bug.severity.level})` : ''}: ${bug.title}`;
+}
 
 export const BUGS: Bug[] = [
   {
+    id: 'B4',
+    slug: 'b4',
+    title: 'An app that re-renders erases the arrows and cuts moves short',
+    severity: {
+      level: 'high',
+      why: 'Many apps build the position object while rendering. In such an app any re-render, here a ticking clock, erases the arrows the user drew and cuts every move short.',
+    },
+    summary:
+      'Many apps build the position object while rendering, for example from their game state. Then every re-render of that component, such as a clock ticking every 0.1 s, passes a new object with the same pieces. The board takes each one for a new move: it erases the arrows the user drew and ends a move that is still animating. The same position passed as a FEN string works, so the fault is in the board.',
+    tryIt: [
+      'Press Run on both boards, or under each board press Start the clock.',
+      'Draw an arrow with the right mouse button, or press Draw arrow e2 → e4.',
+      'Press Play 1. e4 and watch the pawn. Moves take the default 0.3 s.',
+      'To compare, tick Pass the position as a FEN string: then the stock board works too.',
+    ],
+    pageRuns: BOTH_BOARDS,
+    see: {
+      stock: 'The arrow disappears at the next clock tick. The pawn jumps to e4 instead of sliding.',
+      fixed: 'The arrow stays while the clock ticks and goes away only when 1. e4 is played, as a real move clears arrows by default. The pawn slides to e4.',
+    },
+    status: 'Confirmed in a browser.',
+    problem:
+      'The board runs its position update whenever the position prop is a different object. An app that writes position={toPosition(game)} passes a different object on every render, even when no piece moved. Each such render clears the arrows (clearArrowsOnPositionChange is on by default, and an arrow being drawn is dropped too), and if a move is animating, the board shows its end at once. A FEN string is compared by value, so the same app passing a FEN string has neither problem. An app can avoid it with useMemo, but nothing tells it to.',
+    cause:
+      'The position effect in ChessboardProvider.tsx depends on [position], which compares objects by reference. For an equal new object it clears the arrows, and while a move is animating it sets the position that move leads to at once and starts an empty animation.',
+    steps: [
+      'Press Start the clock under the stock board. The component that holds the clock and the board now renders ten times a second.',
+      'Draw an arrow from e2 to e4 with the right mouse button (on a phone press Draw arrow e2 → e4). It disappears within 0.1 s.',
+      'Press Play 1. e4. The pawn appears on e4 at the next tick instead of sliding for 0.3 s.',
+      'Tick Pass the position as a FEN string and repeat: the arrow stays and the pawn slides.',
+    ],
+    scripted:
+      'Run all starts the clock, draws the arrow, checks it 0.6 s later, plays 1. e4 and times the move. Run on both boards does the same on each board in turn.',
+    lookFor: {
+      stock: 'Arrow: "erased by a clock tick". Move: "the pawn jumped to e4 after" about 100 ms "of a 300 ms move".',
+      fixed: 'Arrow: "still on the board". Move: "the pawn slid to e4 in" about 300 ms. The log shows onArrowsChange([]) only once, when 1. e4 is played.',
+    },
+    fix: 'Branch fix/skip-unchanged-position (00fe5f8): the board keeps the previous position object when the new one has the same pieces, so nothing runs. In the fixed build.',
+    code: [
+      'src/ChessboardProvider.tsx, position effect: the dependency list [position], the clearArrowsOnPositionChange branch, and the waitingForAnimationPosition branch that sets the waiting position at once',
+    ],
+    builds: STOCK_AND_FIXED,
+  },
+  {
+    id: 'B2',
+    slug: 'b2',
+    title: 'A quick reply after castling or promotion is undone for a moment',
+    severity: {
+      level: 'medium',
+      why: 'Happens whenever the opponent answers within the move time, as an engine does: the reply flickers back for a moment.',
+    },
+    summary:
+      'If the opponent answers very quickly after you castle or promote, as an engine does, their move appears, is taken back for a moment, then appears again.',
+    tryIt: [
+      'Press Run both situations on both boards at normal speed: moves take the default 0.3 s and the reply comes 0.1 s after yours. Watch the black pawn, then the black king.',
+      'To see it clearly, press Castle (slow motion) or Promote (slow motion) under each board: moves take 2 s and the reply comes after 0.5 s.',
+    ],
+    pageRuns: [{ name: 'normal-speed', label: 'Run both situations on both boards at normal speed' }],
+    see: {
+      stock: 'The reply starts, jumps back to its old square, then appears again. At normal speed it is a short flicker, so read the result lines: after the run there is one for each situation.',
+      fixed: 'The reply moves once in both situations.',
+    },
+    status: 'Confirmed in a browser.',
+    problem:
+      'After a castling drop or a promotion, a reply that arrives before the move time has passed, as with an instant engine reply, is undone for a moment: the board puts the position before the reply back, then shows the reply again.',
+    cause:
+      'In ChessboardProvider.tsx the position effect\'s castling-drop and promotion branches start a timeout without returning a cleanup. The old timeout still fires after the reply, sets the position it was animating to and clears the reply\'s animation.',
+    steps: [
+      'Press Reset under the stock board. Moves are slowed down to 2 s.',
+      'Drag the white king from e1 to g1. The page applies castling, and the opponent replies 1... e5 half a second later.',
+      'Watch the black e-pawn: it starts moving to e5, is drawn back on e7 when the castling animation ends, then appears on e5.',
+      'For promotion, press Promote (slow motion) and watch the black king go to f5 the same way.',
+    ],
+    scripted:
+      'Castle (slow motion) drags the king for you. Promote (slow motion) promotes the pawn on b7. Run both situations on both boards at normal speed does both at the default speed, on the stock board and then on the fixed one.',
+    lookFor: {
+      stock: 'The log shows "Drawn: bP e5 → e7" before the pawn lands on e5, and the result line says the reply was undone.',
+      fixed: 'The pawn moves to e5 once, and the result line says the reply was not undone.',
+    },
+    fix: 'Branch fix/animation-timeout-cleanup (315c101), in the fixed build.',
+    code: [
+      'src/ChessboardProvider.tsx, position effect: the manual-drop castling branch and the promotion branch call setTimeout and return without a cleanup',
+    ],
+    builds: STOCK_AND_FIXED,
+  },
+  {
+    id: 'B9',
+    slug: 'b9',
+    title: 'A drop the app did not apply spoils the opponent\'s next move',
+    severity: {
+      level: 'medium',
+      why: 'Happens whenever an app refuses a drop it first accepted, as with a cancelled promotion or a server check: the opponent\'s next move is drawn wrong.',
+    },
+    summary:
+      'If the app accepts a dropped piece but then does not make the move (you cancel a promotion, or the server refuses it), the board still remembers the drop. The opponent\'s next move then appears without animation, or is drawn with your refused piece on the board.',
+    tryIt: [
+      'Press Single move on both boards. You play White: the page drags a white pawn on Black\'s turn, the server refuses it, and the pawn goes back. A second later the opponent plays 1... e5.',
+      'Press Castling on both boards: the same with a white knight, then Black castles.',
+      'Moves are slowed down to 2 s so you can see them.',
+    ],
+    pageRuns: [
+      { name: 'single', label: 'Single move on both boards' },
+      { name: 'castling', label: 'Castling on both boards' },
+    ],
+    see: {
+      stock: 'Single move: the black pawn appears on e5 without moving. Castling: the refused white knight is drawn on c3 while Black castles.',
+      fixed: 'Single move: the pawn slides to e5. Castling: the knight stays on b1.',
+    },
+    status: 'Confirmed in a browser, both variants.',
+    problem:
+      'When onPieceDrop returns true but the app does not apply the move (a cancelled promotion dialog, or a server that rejects it), the board still remembers the drop. The next position, usually the opponent\'s move, is taken for that drop: a single move appears without an animation, and castling is drawn with the dropped piece on its target square until the animation ends.',
+    cause:
+      'handleDragEnd sets manuallyDroppedPieceAndSquare whenever onPieceDrop returns true, and only the position effect clears it. With no position change the mark stays, and the next position takes the manual-drop branches.',
+    steps: [
+      'Press Set up: single move under the stock board. Black is to move after 1. e4. Black\'s pieces cannot be dragged: Black is the opponent.',
+      'Drag the white pawn from d2 to d4. onPieceDrop returns true, then the page\'s server rejects the move because it is Black\'s turn, and the pawn goes back to d2.',
+      'Press Opponent plays: 1... e5 appears without an animation.',
+      'Press Set up: castling (Black to move after 4. d3), drag the white knight from b1 to c3, then press Opponent plays. Black castles, and during the 2 s animation the white knight stands on c3 with b1 empty.',
+    ],
+    scripted:
+      'Run single move and Run castling set up the board, drag the piece and play the opponent\'s move, with a second between the steps. The buttons at the top do the same on each board in turn.',
+    lookFor: {
+      stock: 'Single move: the result line reads "Slide: none, the pawn jumped". Castling: the result line says the knight was drawn on c3 during the animation.',
+      fixed: 'Single move: the pawn slides from e7 to e5. Castling: the knight stays on b1 while the king and rook move.',
+    },
+    fix: 'Branch fix/stale-manual-drop (9863e03): a drop counts only if the next position shows it. In the fixed build.',
+    code: [
+      'src/ChessboardProvider.tsx, handleDragEnd: setManuallyDroppedPieceAndSquare after onPieceDrop returns true',
+      'src/ChessboardProvider.tsx, position effect: the manual-drop branches read the mark without checking the new position',
+    ],
+    builds: STOCK_AND_FIXED,
+  },
+  {
+    id: 'B10',
+    slug: 'b10',
+    title: 'A move shown at once during an animation leaves a piece on the wrong square',
+    severity: {
+      level: 'medium',
+      why: 'Needs a move while the opponent\'s piece is still moving, but then a piece stays drawn on the wrong square until the next move.',
+    },
+    summary:
+      'If a new position is shown at once while another piece is still moving (you drop a piece, or animations are off), the board does not clean up the interrupted move. A piece can stay drawn on the wrong square, or a move already made plays a second time.',
+    tryIt: [
+      'Press Drop on both boards: while the black knight moves from d4 to f5, the page drops the white bishop on d4. Moves are slowed down to 3 s.',
+      'Press Animations on both boards: 1. e4 starts, 1... e5 is shown at once with animations off, then 2. Nf3 plays with animations on.',
+    ],
+    pageRuns: [
+      { name: 'drop', label: 'Drop on both boards' },
+      { name: 'animations', label: 'Animations on both boards' },
+    ],
+    see: {
+      stock: 'Drop: the bishop you put on d4 is drawn on f5, on top of the knight. Animations: the black pawn goes back to e7 and moves to e5 again.',
+      fixed: 'Drop: the bishop stands on d4. Animations: only the knight moves.',
+    },
+    status: 'Confirmed in a browser, both symptoms.',
+    problem:
+      'When a new position arrives during an animation and the board applies it at once (the user drops a piece, or animations are off), the interrupted animation is not cleaned up. A piece dropped on the square the moving piece left is drawn shifted toward that move\'s target and stays there until the next move. With animations turned off and on again, the next move starts from the position the interrupted move was heading to, so a move already on the board plays again.',
+    cause:
+      'Only the regular branch\'s timeout resets positionDifferences and waitingForAnimationPosition, and its cleanup clears that timeout when the next position arrives. The manual-drop branch and the showAnimations: false branch set the position without resetting them. Piece.tsx keeps an animation\'s transform until positionDifferences changes, and Board.tsx reuses the Piece on a square for a new piece, so the bishop keeps the knight\'s transform.',
+    steps: [
+      'Press Set up: drop, then Opponent plays Nd4-f5 under the stock board. The black knight moves for 3 s. You play White; Black\'s pieces cannot be dragged.',
+      'While it moves, drag the white bishop from b2 to d4.',
+      'Watch d4: the bishop is drawn on f5, on top of the knight, and stays there.',
+      'Press Set up: animations, then 1. Play 1. e4 (a 3 s move), and within 3 s press 2. Skip: animations off, play 1... e5.',
+      'Press 3. Animations on, play 2. Nf3: the black pawn goes back to e7 and moves to e5 again, with the knight.',
+    ],
+    scripted: 'Run drop and Run animations do the steps with exact timing. The buttons at the top do the same on each board in turn.',
+    lookFor: {
+      stock: 'Drop: the result line says the bishop on d4 is drawn on f5. Animations: the result line says the e-pawn went back to e7.',
+      fixed: 'Drop: the bishop stands on d4. Animations: only the knight moves.',
+    },
+    fix: 'Branch fix/animation-timeout-cleanup, second commit c143557: both branches clear the moves and the waiting position. In the fixed build.',
+    code: [
+      'src/ChessboardProvider.tsx, position effect: the !showAnimations branch and the manual-drop branch return without setPositionDifferences({}) or setWaitingForAnimationPosition(null)',
+      'src/Piece.tsx: the animation effect depends on [positionDifferences] only; src/Board.tsx renders a square\'s piece without a key',
+    ],
+    builds: STOCK_AND_FIXED,
+  },
+  {
+    id: 'B8',
+    slug: 'b8',
+    title: 'Castling during the opponent\'s move undoes that move for a moment',
+    severity: {
+      level: 'low',
+      why: 'Needs castling while the opponent\'s 0.3 s move is still animating, and the board corrects itself when the castling ends.',
+    },
+    summary:
+      'If you castle while the opponent\'s move is still animating, their move is undone on screen until your castling finishes: their piece goes back, and the piece it took comes back.',
+    tryIt: [
+      'Press Run on both boards. Moves are slowed down to 3 s, and the page castles while the black bishop moves.',
+      'By hand: you play White. Press Opponent plays 4... Bxc3, and while the bishop moves, drag the white king from e1 to g1. Black\'s pieces cannot be dragged: Black is the opponent.',
+    ],
+    pageRuns: BOTH_BOARDS,
+    see: {
+      stock: 'While White castles, the black bishop is back on b4 and the white knight is back on c3.',
+      fixed: 'The bishop stays on c3 while White castles.',
+    },
+    status: 'Confirmed in a browser.',
+    problem:
+      'If the user castles by drag while the opponent\'s move is still animating, the board shows the position before the opponent\'s move for the whole castling animation: the opponent\'s piece goes back to its square, and a piece it captured reappears. The move comes back when the castling animation ends.',
+    cause:
+      'The castling branch of the position effect in ChessboardProvider.tsx builds its intermediate board from currentPosition. During an animation that still holds the position before the moving piece\'s move, not the position the animation leads to (waitingForAnimationPosition).',
+    steps: [
+      'Press Opponent plays 4... Bxc3 under the stock board. The black bishop moves from b4 to c3, taking the knight, for 3 s.',
+      'While it moves, drag the white king from e1 to g1. The page applies castling.',
+      'Watch b4 and c3 during the castling: the bishop is back on b4 and the white knight on c3. When the castling ends, the bishop appears on c3.',
+    ],
+    scripted: 'Run resets the board, starts the opponent\'s move and drags the king 0.4 s later. Run on both boards does the same on each board in turn.',
+    lookFor: {
+      stock: 'After the drop the log shows the king on g1 with the bishop still on b4, then "Position: bB b4 → c3, −wN c3" 3 s later. The result line says the opponent\'s move was undone.',
+      fixed: 'The bishop stays on c3 while the rook moves to f1, and the result line says the move stayed.',
+    },
+    fix: 'Branch fix/animation-timeout-cleanup, second commit c143557: the intermediate board starts from the position the running animation leads to. In the fixed build.',
+    code: [
+      'src/ChessboardProvider.tsx, position effect: the manual-drop castling branch copies currentPosition into intermediatePosition',
+    ],
+    builds: STOCK_AND_FIXED,
+  },
+  {
+    id: 'B5',
+    slug: 'b5',
+    title: 'A move made with animations off stops the next move from animating',
+    severity: {
+      level: 'low',
+      why: 'Only for apps that switch animations off and on; the next move jumps instead of sliding.',
+    },
+    summary:
+      'If you move a piece while animations are off, the next move after turning them back on does not animate: it jumps.',
+    tryIt: [
+      'Press Run on both boards.',
+      'By hand: you play White. Drag the pawn e2 → e4 (or press 1), press 2. Turn animations on, then 3. Opponent plays 1... e5. Black\'s move comes from the button, as an opponent\'s would, so black pieces cannot be dragged.',
+    ],
+    pageRuns: BOTH_BOARDS,
+    see: {
+      stock: 'The black pawn appears on e5 without moving.',
+      fixed: 'The black pawn slides from e7 to e5.',
+    },
+    status: 'Confirmed in a browser.',
+    problem:
+      'After a drop made with animations off, the next move set from outside after turning animations on does not animate: it jumps.',
+    cause:
+      'handleDragEnd marks the drop as manual so that it is not animated. With showAnimations off, the position effect returns before it clears that mark, so the next position is taken for the drop.',
+    steps: [
+      'Drag the white pawn from e2 to e4 on the stock board. Animations are off.',
+      'Press 2. Turn animations on. Moves are slowed down to 2 s.',
+      'Press 3. Opponent plays 1... e5.',
+    ],
+    scripted: '1. Drag e2 → e4 drags the pawn for you. Run all does the three steps. Run on both boards does them on each board in turn.',
+    lookFor: {
+      stock: 'The black pawn appears on e5 without moving; the result line reads "none, the pawn jumped".',
+      fixed: 'The pawn slides from e7 to e5 over 2 s.',
+    },
+    fix: 'Branch fix/manual-drop-without-animation (c3a2c57), in the fixed build.',
+    code: [
+      'src/ChessboardProvider.tsx: handleDragEnd sets manuallyDroppedPieceAndSquare; the position effect returns at !showAnimations before clearing it',
+    ],
+    builds: STOCK_AND_FIXED,
+  },
+  {
+    id: 'B3',
+    slug: 'b3',
+    title: 'Every click reports that the arrows were removed, even with no arrows',
+    severity: {
+      level: 'low',
+      why: 'Nothing visible goes wrong; an app that keeps the arrows in its state redraws itself, or saves an empty list, on every click.',
+    },
+    summary:
+      'A left click on the board removes the drawn arrows and tells the app, and that is right. But the board also tells the app "all arrows removed" on every later click, when there is nothing to remove. An app that keeps the arrows in its state redraws itself, or saves an empty list, on every click.',
+    tryIt: [
+      'Press Run on both boards: it draws an arrow, then clicks five empty squares.',
+      'Or by hand: draw an arrow with the right mouse button, then left-click a few empty squares.',
+    ],
+    pageRuns: BOTH_BOARDS,
+    see: {
+      stock: 'The first click erases the arrow. Each of the four later clicks reports again that arrows were removed.',
+      fixed: 'The first click erases the arrow, the same as on stock. The later clicks report nothing.',
+    },
+    status: 'Confirmed in a browser.',
+    problem:
+      'Every left click on a square calls onArrowsChange with an empty list, even when no arrows are drawn. Clearing the arrows on a click is intended (clearArrowsOnClick), and the fixed board still does it; it only stops reporting a change when nothing changed.',
+    cause:
+      'Square.tsx calls clearArrows on every left mousedown, and clearArrows in ChessboardProvider.tsx sets a new empty array without checking for arrows. The new array runs the effect that calls onArrowsChange.',
+    steps: [
+      'Press Draw arrow e2 → e4 under the stock board, or draw it with the right mouse button.',
+      'Press Click 5 empty squares, or click them with a mouse. A tap on a phone sends no mousedown to the board, so on a phone use the button.',
+      'Read the two result lines and the log.',
+    ],
+    scripted: 'Draw arrow e2 → e4 draws with the right button. Click 5 empty squares clicks a4 to e4. Run both does both. Reset clears the count.',
+    lookFor: {
+      stock: 'The first click erases the arrow (onArrowsChange([])), then four more calls marked "nothing was removed".',
+      fixed: 'The first click erases the arrow; no calls after it.',
+    },
+    fix: 'Branch fix/clear-arrows-only-when-present (b657cbc), in the fixed build.',
+    code: [
+      'src/ChessboardProvider.tsx, clearArrows: setInternalArrows([]) without checking for arrows',
+      'src/Square.tsx, onMouseDown: calls clearArrows on every left button press',
+    ],
+    builds: STOCK_AND_FIXED,
+  },
+  {
     id: 'B1',
     slug: 'b1',
+    title: 'Moves past row 9 slide the wrong way',
+    severity: {
+      level: 'low',
+      why: 'Only boards with more than 9 rows, as some chess variants use; on those, moves and promotions look broken.',
+    },
     summary:
       'On boards with more than 9 rows, a piece moving to row 10 or beyond slides the wrong way, and a pawn promoting there does not slide at all.',
     tryIt: ['Press Move the rook a9 → a10 under each board.', 'Then press Promote the pawn c9 → c10.'],
@@ -47,14 +365,13 @@ export const BUGS: Bug[] = [
       stock: 'The rook slides down toward a1, then jumps up to a10. The pawn stands still, then turns into a queen.',
       fixed: 'The rook slides one square up. The pawn slides to c10, then turns into a queen.',
     },
-    title: 'Moves past rank 9 slide the wrong way',
-    status: 'Confirmed in the stock code.',
+    status: 'Confirmed in a browser.',
     problem:
-      'On boards with more than 9 ranks, a move to or from rank 10 or higher slides toward the wrong square: a rook moving from a9 to a10 slides eight squares down, then jumps to a10. A pawn promoting on rank 10 is not recognized as a promotion: it does not slide, and the queen appears only when the slide time has passed.',
+      'On boards with more than 9 ranks, a move to or from rank 10 or higher slides toward the wrong square: a rook moving from a9 to a10 slides eight squares down, then jumps to a10. A pawn promoting on rank 10 is not recognized as a promotion: it does not slide, and the queen appears only when the move time has passed.',
     cause:
       'Piece.tsx computes the slide offset from Number(sourceSquare[1]) - Number(targetSquare[1]), one character of each rank, so a10 counts as rank 1. pawnPromotesAtSquares in utils.ts reads the rank the same way.',
     steps: [
-      'Press Move the rook a9 → a10 under the stock board. The page sets a position with the rook on a10; slides take 1.5 s.',
+      'Press Move the rook a9 → a10 under the stock board. The page sets a position with the rook on a10; moves take 1.5 s.',
       'Watch the rook: it slides down toward a1, then jumps to a10.',
       'Press Promote the pawn c9 → c10. Nothing moves for 1.5 s, then the pawn turns into a queen on c10 without a slide.',
     ],
@@ -70,312 +387,9 @@ export const BUGS: Bug[] = [
     builds: STOCK_AND_FIXED,
   },
   {
-    id: 'B2',
-    slug: 'b2',
-    summary:
-      'If the opponent answers very quickly after you castle or promote, their move is shown, taken back for a moment, then shown again.',
-    tryIt: [
-      'Press Castle by drag, reply after 0.5 s under each board and watch Black\'s e-pawn.',
-      'For promotion, press Promote, reply after 0.5 s and watch the black king.',
-    ],
-    see: {
-      stock: 'The pawn starts moving to e5, jumps back to e7, then appears on e5.',
-      fixed: 'The pawn moves to e5 once.',
-    },
-    title: 'A quick reply after castling or promotion is undone for a moment',
-    status: 'Confirmed in the stock code.',
-    problem:
-      'After a castling drop or a promotion, a reply that arrives before the slide time has passed, as with an instant engine reply, is undone for a moment: the board puts the position before the reply back, then shows the reply again.',
-    cause:
-      'In ChessboardProvider.tsx the position effect\'s castling-drop and promotion branches start a timeout without returning a cleanup. The old timeout still fires after the reply, sets the position it was animating to and clears the reply\'s slide.',
-    steps: [
-      'Drag the white king from e1 to g1 on the stock board. The page applies castling and plays 1... e5 half a second after the drop. Slides take 2 s.',
-      'Watch the black e-pawn: it starts sliding to e5, is drawn back on e7 when the castling timeout fires, then appears on e5.',
-      'For the promotion branch, press Promote, reply after 0.5 s: the black king\'s slide to f5 is cut the same way.',
-    ],
-    scripted: 'Castle by drag, reply after 0.5 s resets the board and drags the king for you. Promote, reply after 0.5 s sets b7 → b8=Q and the reply.',
-    lookFor: {
-      stock: 'The log shows "Drawn: bP e5 → e7" before the pawn lands on e5, and the result line says the reply was undone.',
-      fixed: 'The pawn slides to e5 once, and the result line says the reply was not undone.',
-    },
-    fix: 'Branch fix/animation-timeout-cleanup (315c101), in the fixed build.',
-    code: [
-      'src/ChessboardProvider.tsx, position effect: the manual-drop castling branch and the promotion branch call setTimeout and return without a cleanup',
-    ],
-    builds: STOCK_AND_FIXED,
-  },
-  {
-    id: 'B3',
-    slug: 'b3',
-    summary:
-      'Every click on the board tells the app that all arrows were removed, even when there were none. An app that keeps the arrows in its state redraws itself on every click.',
-    tryIt: ['Click five empty squares with a mouse, or press Click 5 empty squares.', 'Read the count under the board.'],
-    see: {
-      stock: '5 calls, each with an empty list of arrows.',
-      fixed: 'No calls.',
-    },
-    title: 'onArrowsChange fires on every click, with no arrows',
-    status: 'Confirmed in the stock code.',
-    problem:
-      'Every left click on a square calls onArrowsChange with an empty list, even when no arrows are drawn. A parent that keeps the arrows in state re-renders on every click.',
-    cause:
-      'Square.tsx calls clearArrows on every left mousedown, and clearArrows in ChessboardProvider.tsx sets a new empty array without checking for arrows. The new array runs the effect that calls onArrowsChange.',
-    steps: [
-      'With a mouse, click five empty squares of the stock board, such as a4 to e4. A tap on a phone sends no mousedown to the board, so on a phone press Click 5 empty squares instead.',
-      'Read the count under the board.',
-    ],
-    scripted: 'Click 5 empty squares sends mousedown, mouseup and click to a4, b4, c4, d4 and e4. Reset count starts the count again.',
-    lookFor: {
-      stock: 'Five onArrowsChange calls, each with [].',
-      fixed: 'No onArrowsChange calls.',
-    },
-    fix: 'Branch fix/clear-arrows-only-when-present (b657cbc), in the fixed build.',
-    code: [
-      'src/ChessboardProvider.tsx, clearArrows: setInternalArrows([]) without checking for arrows',
-      'src/Square.tsx, onMouseDown: calls clearArrows on every left button press',
-    ],
-    builds: STOCK_AND_FIXED,
-  },
-  {
-    id: 'B4',
-    slug: 'b4',
-    summary:
-      'If the app passes the same position again as a new object (for example, it builds it on every render), the board erases the arrows you drew, and a piece that is moving jumps straight to its square.',
-    tryIt: ['Press Draw arrow e2 → e4, then Re-render parent.', 'Press Run the slide check.'],
-    see: {
-      stock: 'The arrow disappears. The pawn jumps to e4 half a second into its 3 s move.',
-      fixed: 'The arrow stays. The pawn moves for the full 3 s.',
-    },
-    title: 'Re-rendering the parent erases arrows and cuts a slide short',
-    status: 'Confirmed in the stock code, both symptoms.',
-    problem:
-      'A parent that builds an object position on every render, with the same pieces, makes the board treat each of its renders as a new position. With the default clearArrowsOnPositionChange, any unrelated parent update erases the arrows the user drew. During a slide, the same update ends the slide at once: the moving piece jumps to its target.',
-    cause:
-      'The position effect in ChessboardProvider.tsx depends on the position prop by reference, so an equal new object runs it again. It clears the arrows, and while a slide is running it sets the position that slide was heading to at once and starts an empty slide.',
-    steps: [
-      'Draw an arrow from e2 to e4 on the stock board with the right mouse button. On a phone, press Draw arrow e2 → e4.',
-      'Press Re-render parent. The parent passes a new position object with the same pieces, and the arrow disappears.',
-      'Press Reset, then Play 1. e4. The pawn slides for 3 s.',
-      'While it slides, press Re-render parent. The pawn jumps to e4 at once.',
-    ],
-    scripted: 'Run the slide check resets the board, plays 1. e4 and re-renders the parent 0.5 s into the slide.',
-    lookFor: {
-      stock: 'Step 2: the arrow count drops to 0 and onArrowsChange reports []. Step 4: the slide line says the pawn landed on e4 right after the re-render, well before 3 s.',
-      fixed: 'The arrow stays, and the pawn keeps sliding for the full 3 s.',
-    },
-    fix: 'Branch fix/skip-unchanged-position (00fe5f8): the board keeps the previous position object when the pieces are equal, so the position effect does not run. In the fixed build.',
-    code: [
-      'src/ChessboardProvider.tsx, position effect: the dependency list [position], the clearArrowsOnPositionChange branch, and the waitingForAnimationPosition branch that sets the waiting position at once',
-    ],
-    builds: STOCK_AND_FIXED,
-  },
-  {
-    id: 'B5',
-    slug: 'b5',
-    summary:
-      'If you move a piece while animations are off, the next move after turning them back on does not animate: it jumps.',
-    tryIt: ['Press 1. Drag e2 → e4 (or drag the pawn yourself).', 'Press 2. Turn animations on.', 'Press 3. Play 1... e5.'],
-    see: {
-      stock: 'The black pawn appears on e5 without moving.',
-      fixed: 'The black pawn slides from e7 to e5.',
-    },
-    title: 'A drop with animations off cancels a later animation',
-    status: 'Confirmed in a browser: the stock board shows no slide for 1... e5, the fixed board slides it.',
-    problem:
-      'After a drop made with animations off, the next move set from outside after turning animations on does not slide: it jumps.',
-    cause:
-      'handleDragEnd marks the drop as manual so that it is not animated. With showAnimations off, the position effect returns before it clears that mark, so the next position is taken for the drop.',
-    steps: [
-      'Drag the white pawn from e2 to e4 on the stock board. Animations are off.',
-      'Press 2. Turn animations on.',
-      'Press 3. Play 1... e5.',
-    ],
-    scripted: '1. Drag e2 → e4 drags the pawn for you. Reset starts over.',
-    lookFor: {
-      stock: 'The black pawn appears on e5 without a slide; the result line reads "none, the pawn jumped".',
-      fixed: 'The pawn slides from e7 to e5 over 2 s.',
-    },
-    fix: 'Branch fix/manual-drop-without-animation (c3a2c57), in the fixed build.',
-    code: [
-      'src/ChessboardProvider.tsx: handleDragEnd sets manuallyDroppedPieceAndSquare; the position effect returns at !showAnimations before clearing it',
-    ],
-    builds: STOCK_AND_FIXED,
-  },
-  {
-    id: 'B6',
-    slug: 'b6',
-    summary:
-      'Flipping the board while a piece is moving stops the move: the piece jumps to its square. Not fixed; the page shows it for reference.',
-    tryIt: ['Press Play 1. e4 and flip after 0.5 s under each board.'],
-    see: {
-      stock: 'The pawn jumps to e4 at the flip.',
-      fixed: 'The same.',
-    },
-    title: 'Flipping the board during a slide',
-    status: 'Not fixed: changing orientation sets the final position at once, so the slide is cut short rather than reversed.',
-    problem:
-      'Flipping the board while a piece slides ends the slide at once: the piece jumps to its square. The slide offset was computed for the old orientation, so for one frame after the flip the piece can be drawn heading back the way it came. The result line lists pieces drawn heading to a square no position has, such as e0; a frame heading back to a square of the old position, such as e4 → e2, shows only in the log.',
-    cause:
-      'Piece.tsx computes the slide offset once, from the orientation when the slide starts. The effect on [chessboardRows, chessboardColumns, boardOrientation] in ChessboardProvider.tsx then sets the position at once, so the old offset lasts a frame at most.',
-    steps: [
-      'Press Play 1. e4 under the stock board. The slide takes 2 s.',
-      'Within 2 s, press Flip the board.',
-      'Watch the pawn: it stops sliding and appears on e4 at once.',
-    ],
-    scripted: 'Play 1. e4 and flip after 0.5 s does both with exact timing.',
-    lookFor: {
-      stock:
-        'The pawn jumps to e4 at the flip. In some runs the log also shows "Drawn: wP e4 → e2" right after "boardOrientation: black": the old offset drawn for a frame in the new orientation. Whether that frame is caught depends on timing (4 of 5 runs in one browser check).',
-      fixed: 'The same: this is not fixed. The backward frame shows here too, depending on timing (3 of 5 runs in the same check).',
-    },
-    fix: 'Not fixed. The fixed board behaves the same.',
-    code: [
-      'src/Piece.tsx: the slide effect depends on positionDifferences only, not on boardOrientation',
-      'src/ChessboardProvider.tsx: the effect on [chessboardRows, chessboardColumns, boardOrientation] resets currentPosition',
-    ],
-    builds: STOCK_AND_FIXED,
-  },
-  {
-    id: 'B7',
-    slug: 'b7',
-    summary:
-      'For a piece taken from the row of spare pieces, two callbacks describe its square differently: canDragPiece gets the piece name (wN), onPieceDrag gets nothing (null). Not fixed: it is a question of how the API should work.',
-    tryIt: ['Press Drag the spare knight to d4.', 'Compare the two lines under the board.'],
-    see: {
-      stock: 'canDragPiece shows \'wN\', onPieceDrag shows null.',
-      fixed: 'The same.',
-    },
-    title: 'canDragPiece and onPieceDrag disagree on a spare piece\'s square',
-    status:
-      'Not fixed: API design question (canDragPiece and onPieceClick get the piece type, onPieceDrag gets null); left to the maintainer.',
-    problem:
-      'For a spare piece, canDragPiece receives the piece type as the square (square: \'wN\'), while onPieceDrag receives square: null for the same piece. Code that reads square to tell spare pieces from board pieces gets different answers in the two callbacks.',
-    cause:
-      'Draggable.tsx and Piece.tsx pass square: position, which is the piece type for a spare piece; handleDragStart in ChessboardProvider.tsx passes square: null.',
-    steps: [
-      'Read the canDragPiece line under the stock board: the square it got for the spare knight while the board rendered.',
-      'Drag the spare knight from the row under the board to d4.',
-      'Read the onPieceDrag line.',
-    ],
-    scripted: 'Drag the spare knight to d4 drags it for you. Reset puts the board back.',
-    lookFor: {
-      stock: 'canDragPiece shows \'wN\' and onPieceDrag shows null.',
-      fixed: 'The same: this is not fixed.',
-    },
-    fix: 'Not fixed. The fixed board behaves the same.',
-    code: [
-      'src/Draggable.tsx and src/Piece.tsx: canDragPiece gets square: position, which is the piece type for a spare piece',
-      'src/ChessboardProvider.tsx, handleDragStart: onPieceDrag gets square: null for a spare piece',
-    ],
-    builds: STOCK_AND_FIXED,
-  },
-  {
-    id: 'B8',
-    slug: 'b8',
-    summary:
-      'If you castle while the opponent\'s move is still animating, their move is undone on screen until your castling finishes: their piece goes back, and the piece it took comes back.',
-    tryIt: [
-      'Press Run under each board.',
-      'By hand: press Opponent plays 4... Bxc3, and while the bishop moves, drag the white king from e1 to g1.',
-    ],
-    see: {
-      stock: 'While White castles, the black bishop is back on b4 and the white knight is back on c3.',
-      fixed: 'The bishop stays on c3 while White castles.',
-    },
-    title: 'Castling during the opponent\'s slide undoes the opponent\'s move for a moment',
-    status: 'Confirmed in the stock code; not verified in a browser yet.',
-    problem:
-      'If the user castles by drag while the opponent\'s move is still sliding, the board shows the position before the opponent\'s move for the whole castling slide: the opponent\'s piece goes back to its square, and a piece it captured reappears. The move comes back when the castling slide ends.',
-    cause:
-      'The castling branch of the position effect in ChessboardProvider.tsx builds its intermediate board from currentPosition. During a slide that still holds the position before the sliding move, not the position the slide leads to (waitingForAnimationPosition).',
-    steps: [
-      'Press Opponent plays 4... Bxc3 under the stock board. The black bishop slides from b4 to c3, taking the knight, for 3 s.',
-      'While it slides, drag the white king from e1 to g1. The page applies castling.',
-      'Watch b4 and c3 during the castling slide: the bishop is back on b4 and the white knight on c3. When the slide ends, the bishop appears on c3.',
-    ],
-    scripted: 'Run resets the board, starts the opponent\'s move and drags the king 0.4 s later.',
-    lookFor: {
-      stock: 'After the drop the log shows the king on g1 with the bishop still on b4, then "Position: bB b4 → c3, −wN c3" 3 s later. The result line says the opponent\'s move was undone.',
-      fixed: 'The bishop stays on c3 while the rook slides to f1, and the result line says the move stayed.',
-    },
-    fix: 'Branch fix/animation-timeout-cleanup, second commit c143557: the intermediate board starts from the position the running slide leads to. In the fixed build.',
-    code: [
-      'src/ChessboardProvider.tsx, position effect: the manual-drop castling branch copies currentPosition into intermediatePosition',
-    ],
-    builds: STOCK_AND_FIXED,
-  },
-  {
-    id: 'B9',
-    slug: 'b9',
-    summary:
-      'If the app accepts a dropped piece but then does not make the move (you cancel a promotion, or the server refuses it), the board still remembers the drop. The opponent\'s next move then appears without animation, or is drawn with your refused piece still on the board.',
-    tryIt: ['Press Run single move under each board.', 'Then press Run castling.'],
-    see: {
-      stock: 'Single move: Black\'s pawn appears on e5 without moving. Castling: the refused white knight is drawn on c3 while Black castles.',
-      fixed: 'Single move: the pawn slides to e5. Castling: the knight stays on b1.',
-    },
-    title: 'A drop the app did not apply makes the next move jump',
-    status: 'Confirmed in the stock code; not verified in a browser yet.',
-    problem:
-      'When onPieceDrop returns true but the app does not apply the move (a cancelled promotion dialog, or a server that rejects it), the board still remembers the drop. The next position, usually the opponent\'s move, is taken for that drop: a single move appears without a slide, and castling is drawn with the dropped piece on its target square until the slide ends.',
-    cause:
-      'handleDragEnd sets manuallyDroppedPieceAndSquare whenever onPieceDrop returns true, and only the position effect clears it. With no position change the mark stays, and the next position takes the manual-drop branches.',
-    steps: [
-      'Press Set up: single move under the stock board. Black is to move after 1. e4.',
-      'Drag the white pawn from d2 to d4. onPieceDrop returns true, then the page\'s server rejects the move because it is Black\'s turn, and the pawn goes back to d2.',
-      'Press Opponent plays: 1... e5 appears without a slide.',
-      'Press Set up: castling (Black to move after 4. d3), drag the white knight from b1 to c3, then press Opponent plays. Black castles, and during the 2 s slide the white knight stands on c3 with b1 empty.',
-    ],
-    scripted: 'Run single move and Run castling set up the board, drag the piece and play the opponent\'s move for you.',
-    lookFor: {
-      stock: 'Single move: the result line reads "Slide: none, the pawn jumped". Castling: the result line says the knight was drawn on c3 during the slide.',
-      fixed: 'Single move: the pawn slides from e7 to e5. Castling: the knight stays on b1 while the king and rook slide.',
-    },
-    fix: 'Branch fix/stale-manual-drop (9863e03): a drop counts only if the next position shows it. In the fixed build.',
-    code: [
-      'src/ChessboardProvider.tsx, handleDragEnd: setManuallyDroppedPieceAndSquare after onPieceDrop returns true',
-      'src/ChessboardProvider.tsx, position effect: the manual-drop branches read the mark without checking the new position',
-    ],
-    builds: STOCK_AND_FIXED,
-  },
-  {
-    id: 'B10',
-    slug: 'b10',
-    summary:
-      'If a new position is shown at once while another piece is still moving (you drop a piece, or animations are off), the board does not clean up the interrupted move. A piece can stay drawn on the wrong square, or a move already made plays a second time.',
-    tryIt: ['Press Run drop under each board.', 'Then press Run animations.'],
-    see: {
-      stock: 'Drop: the bishop you put on d4 is drawn on f5, on top of the knight. Animations: the black pawn goes back to e7 and moves to e5 again.',
-      fixed: 'Drop: the bishop stands on d4. Animations: only the knight moves.',
-    },
-    title: 'A position applied at once leaves a cut-short slide behind',
-    status: 'Confirmed in the stock code, both symptoms; not verified in a browser yet.',
-    problem:
-      'When a new position arrives during a slide and the board applies it at once (the user drops a piece, or animations are off), the cut-short slide is not cleaned up. A piece dropped on the square the sliding piece left is drawn shifted toward that slide\'s target and stays there until the next move. With animations turned off and on again, the next move starts from the position the cut-short slide was heading to, so a move already on the board slides again.',
-    cause:
-      'Only the regular branch\'s timeout resets positionDifferences and waitingForAnimationPosition, and its cleanup clears that timeout when the next position arrives. The manual-drop branch and the showAnimations: false branch set the position without resetting them. Piece.tsx keeps a slide\'s transform until positionDifferences changes, and Board.tsx reuses the Piece on a square for a new piece, so the bishop keeps the knight\'s transform.',
-    steps: [
-      'Press Set up: drop, then Opponent plays Nd4-f5 under the stock board. The black knight slides for 3 s.',
-      'While it slides, drag the white bishop from b2 to d4.',
-      'Watch d4: the bishop is drawn on f5, on top of the knight, and stays there.',
-      'Press Set up: animations, then 1. Play 1. e4 (a 3 s slide), and within 3 s press 2. Skip: animations off, play 1... e5.',
-      'Press 3. Animations on, play 2. Nf3: the black pawn goes back to e7 and slides to e5 again, with the knight.',
-    ],
-    scripted: 'Run drop and Run animations do the steps with exact timing.',
-    lookFor: {
-      stock: 'Drop: the result line says the bishop on d4 is drawn on f5. Animations: the result line says the e-pawn went back to e7.',
-      fixed: 'Drop: the bishop stands on d4. Animations: only the knight slides.',
-    },
-    fix: 'Branch fix/animation-timeout-cleanup, second commit c143557: both branches clear the moves and the waiting position. In the fixed build.',
-    code: [
-      'src/ChessboardProvider.tsx, position effect: the !showAnimations branch and the manual-drop branch return without setPositionDifferences({}) or setWaitingForAnimationPosition(null)',
-      'src/Piece.tsx: the slide effect depends on [positionDifferences] only; src/Board.tsx renders a square\'s piece without a key',
-    ],
-    builds: STOCK_AND_FIXED,
-  },
-  {
     id: 'R1',
     slug: 'r1',
+    title: 'A stable canDragPiece goes stale after a move (our regression)',
     summary:
       'Our bug, in PRs #242 and #243 before review: a canDragPiece that checks whose turn it is stops updating after the first move. After White moves, Black still cannot drag and White still can.',
     tryIt: ['Press Play 1. e4 under each board.', 'Try to drag a black pawn, or read the line under the board.'],
@@ -383,8 +397,7 @@ export const BUGS: Bug[] = [
       handlers: 'Black\'s pieces cannot be dragged, White\'s can.',
       handlersReviewed: 'Only Black can drag after 1. e4.',
     },
-    title: 'A stable canDragPiece goes stale after a move (our regression)',
-    status: 'Not on main: a regression in the handlers build before review.',
+    status: 'Not on main: a regression in the handlers build before review. Confirmed in a browser.',
     problem:
       'In the handlers build before review, a canDragPiece made once with useCallback that reads the side to move from a chess.js game in a ref keeps its first answers: after White moves, Black still cannot drag and White still can.',
     cause:
@@ -405,6 +418,7 @@ export const BUGS: Bug[] = [
   {
     id: 'R2',
     slug: 'r2',
+    title: 'A touch on a piece also counts as a click (our regression)',
     summary:
       'Our bug, in PRs #242 and #243 before review: with dragActivationDistance set to 0, tapping a piece on a phone counts as a drag and also as a click on its square. On main it counts only as a drag.',
     tryIt: [
@@ -416,7 +430,6 @@ export const BUGS: Bug[] = [
       optimizedReviewed: 'Green line: only the drag, as on main.',
       stock: 'Green line: only the drag.',
     },
-    title: 'A touch on a piece also counts as a click (our regression)',
     status:
       'Not on main: a regression in opt and handlers before review. 302a271 fixed it only for touch events without pointer events; fb10874 fixes it for the order browsers use (pointerdown first). Confirmed on an Android phone: three finger taps on e2 gave three onSquareClick calls on opt and none on opt-reviewed and stock.',
     problem:
