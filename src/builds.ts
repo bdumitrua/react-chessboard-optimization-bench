@@ -78,7 +78,7 @@ export const BUILDS: Record<BuildId, Build> = {
     alias: 'react-chessboard-opt-reviewed',
     label: 'Split context, reviewed',
     tag: 'opt, reviewed',
-    commit: 'fb10874',
+    commit: 'e412fb1',
     module: {
       Chessboard: OptimizedReviewedChessboard,
       ChessboardProvider: OptimizedReviewedProvider,
@@ -89,7 +89,7 @@ export const BUILDS: Record<BuildId, Build> = {
     alias: 'react-chessboard-handlers-reviewed',
     label: 'Split context + handlers and styles, reviewed',
     tag: 'handlers, reviewed',
-    commit: '26bc273',
+    commit: 'e12726c',
     module: {
       Chessboard: HandlersReviewedChessboard,
       ChessboardProvider: HandlersReviewedProvider,
@@ -100,7 +100,7 @@ export const BUILDS: Record<BuildId, Build> = {
     alias: 'react-chessboard-fixed',
     label: 'Fixed (local)',
     tag: 'fixed (local)',
-    commit: '2072f50',
+    commit: '6b5bab6',
     module: { Chessboard: FixedChessboard, ChessboardProvider: FixedProvider, SparePiece: FixedSparePiece },
   },
 };

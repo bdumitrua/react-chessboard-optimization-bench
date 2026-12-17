@@ -2,8 +2,9 @@ import type { CountScenario } from '../counts/scenarios.ts';
 import type { BugId } from './catalog.ts';
 
 /**
- * One row per finding of both review rounds of the fork's PRs #242 and #243, and of the fix branches. "opt" and
- * "handlers" are the PR builds as published (0826b8c, 37e6c0c); a commit that was never packed has no live page.
+ * One row per finding of the first two review rounds of the fork's PRs #242 and #243 and of the fix branches, and per
+ * fixed finding of the third. "opt" and "handlers" are the PR builds as published (0826b8c, 37e6c0c); a commit that was
+ * never packed has no live page.
  */
 export type Finding = {
   id: string;
@@ -107,7 +108,7 @@ export const FINDINGS: Finding[] = [
     id: 'B9',
     finding: 'A drop that onPieceDrop accepted but the app did not apply stays marked, and the next position is taken for it.',
     livedIn: 'main.',
-    fix: '9863e03, fix/stale-manual-drop.',
+    fix: '8928614, fix/stale-manual-drop.',
     demo: 'Page B9.',
     page: 'B9',
   },
@@ -120,10 +121,18 @@ export const FINDINGS: Finding[] = [
     page: 'B10',
   },
   {
+    id: 'B11',
+    finding: 'A board id that is not a valid CSS name (a leading digit, as in a UUID, or a colon, as in useId() in React 19.0) made the slide\'s querySelector throw, which unmounts the app on the first animated move.',
+    livedIn: 'main.',
+    fix: '061e4e0, fix/square-lookup-by-id: the square is found with getElementById.',
+    demo: 'Page B11.',
+    page: 'B11',
+  },
+  {
     id: 'R1',
     finding: 'A stable canDragPiece that reads the side to move went stale: pieces asked it again only when their props or the function changed.',
     livedIn: 'opt and handlers.',
-    fix: '5415da9 and 302a271, perf/split-context-memo; 7b3b92b, perf/stable-callbacks-styles.',
+    fix: '5415da9 and 302a271, perf/split-context-memo; b5cc295, perf/stable-callbacks-styles.',
     demo: 'Page R1; counts P9 (drag check).',
     page: 'R1',
     scenarios: ['P9'],
@@ -132,15 +141,15 @@ export const FINDINGS: Finding[] = [
     id: 'R2',
     finding: 'With dragActivationDistance 0, a touch on a piece also fired onSquareClick: the square recorded the drag counter after dnd-kit had started the drag.',
     livedIn: 'opt and handlers.',
-    fix: '302a271 (touchstart capture) and fb10874 (pointerdown capture, the order browsers use), perf/split-context-memo.',
+    fix: '302a271 (touchstart capture) and e412fb1 (pointerdown capture, the order browsers use), perf/split-context-memo.',
     demo: 'Page R2.',
     page: 'R2',
   },
   {
     id: 'R3',
     finding: 'stylesEqual treated { outline: undefined, borderRadius: \'4px\' } and { borderRadius: \'4px\', boxShadow: \'0 0 0 4px red\' } as equal: the key counts match, and previous.outline === next.outline is undefined === undefined because next has no outline. Such a style change was ignored.',
-    livedIn: 'Only local commit 7b3b92b, never in a packed build.',
-    fix: '26bc273, perf/stable-callbacks-styles: a key counts only if it is in next.',
+    livedIn: 'Only local commit b5cc295, never in a packed build.',
+    fix: 'e12726c, perf/stable-callbacks-styles: a key counts only if it is in next.',
     demo: 'No demo: no packed build has it.',
   },
   {
@@ -151,10 +160,24 @@ export const FINDINGS: Finding[] = [
     demo: 'No demo: never packed.',
   },
   {
+    id: 'R5',
+    finding: 'The first check of fix/stale-manual-drop counted a drop when a piece of its colour stood on the target square. A drop applied together with a reply that captured there looked refused and slid back from before the drop, and an unrelated move onto the target square, such as castling onto g1 after a refused Ne2-g1, was taken for the drop.',
+    livedIn: 'Local commit 9863e03 (the earlier version of 8928614), in the fixed build before the third round.',
+    fix: '8928614, fix/stale-manual-drop: a drop counts only when its piece has left the source square and a piece stands on the target square.',
+    demo: 'No demo: page B9 shows the refused drop, which both checks handle.',
+  },
+  {
+    id: 'R6',
+    finding: 'With dragActivationDistance 0, a stylus (an Apple Pencil sends touch events too) or a second finger on the same square could still turn a drag into onSquareClick: the pointerdown capture read the counter only for touch pointers, and every finger overwrote it.',
+    livedIn: 'opt and handlers, and local commit fb10874 (the earlier version of e412fb1) in opt-reviewed, handlers-reviewed and fixed before the third round.',
+    fix: 'e412fb1, perf/split-context-memo: the counter is read for a primary touch or pen pointer.',
+    demo: 'No demo: it needs a stylus or two fingers; page R2 shows the touch case.',
+  },
+  {
     id: 'P5',
     finding: 'Inline style objects (board, square, light, dark and notation styles) re-rendered every square on each parent render.',
     livedIn: 'main, opt, handlers and opt-reviewed.',
-    fix: '7b3b92b, perf/stable-callbacks-styles: a style with the same keys and values keeps the previous object.',
+    fix: 'b5cc295, perf/stable-callbacks-styles: a style with the same keys and values keeps the previous object.',
     demo: 'Counts P5; the fork\'s Render Counts story S7.',
     scenarios: ['P5'],
   },
@@ -169,8 +192,8 @@ export const FINDINGS: Finding[] = [
   {
     id: 'P9',
     finding: 'With a turn-based canDragPiece, a piece whose drag answer changed rendered its image again, so every piece image was redrawn on each move.',
-    livedIn: 'Local commit 7b3b92b. main and opt-reviewed redraw piece images for their own reasons.',
-    fix: '26bc273, perf/stable-callbacks-styles: a piece keeps its image element while only its cursor or slide style changes.',
+    livedIn: 'Local commit b5cc295. main and opt-reviewed redraw piece images for their own reasons.',
+    fix: 'e12726c, perf/stable-callbacks-styles: a piece keeps its image element while only its cursor or slide style changes.',
     demo: 'Counts P9, Piece images column: handlers-reviewed should draw almost none.',
     scenarios: ['P9'],
   },
@@ -178,7 +201,7 @@ export const FINDINGS: Finding[] = [
     id: 'P12',
     finding: 'A squareStyles object rebuilt inline with equal content re-rendered every square (main, opt) or the styled squares (handlers) on each parent render.',
     livedIn: 'main, opt, handlers and opt-reviewed.',
-    fix: '26bc273, perf/stable-callbacks-styles: entries with equal styles keep their previous objects.',
+    fix: 'e12726c, perf/stable-callbacks-styles: entries with equal styles keep their previous objects.',
     demo: 'Counts P12.',
     scenarios: ['P12'],
   },
@@ -186,7 +209,7 @@ export const FINDINGS: Finding[] = [
     id: 'P13',
     finding: 'canDragPiece was asked again only on position changes, so a stable predicate that reads other state, such as a lock, stayed stale.',
     livedIn: 'Local commit 5415da9 (asked on position changes only). opt and handlers never asked again at all.',
-    fix: '302a271, perf/split-context-memo, and 7b3b92b, perf/stable-callbacks-styles: pieces ask on every board render.',
+    fix: '302a271, perf/split-context-memo, and b5cc295, perf/stable-callbacks-styles: pieces ask on every board render.',
     demo: 'Counts P13: fails on opt and handlers; 5415da9 was never packed.',
     scenarios: ['P13'],
   },
@@ -194,7 +217,14 @@ export const FINDINGS: Finding[] = [
     id: 'D1',
     finding: 'Docs and the fork\'s Render Counts story: when squares, pieces and canDragPiece are checked again, that board-wide options also redraw squares and pieces, and S4\'s highlight missing from the story.',
     livedIn: 'The fork\'s docs and stories.',
-    fix: '5415da9 and 302a271, perf/split-context-memo; 7b3b92b, perf/stable-callbacks-styles (stories S6 and S7 added).',
+    fix: '5415da9 and 302a271, perf/split-context-memo; b5cc295, perf/stable-callbacks-styles (stories S6 and S7 added).',
     demo: 'No demo: documentation and story changes.',
+  },
+  {
+    id: 'D2',
+    finding: 'Once piece images were kept, the pieces docs still said a piece is drawn again when a board-wide option or the pieces object changes, and the Render Counts story\'s Piece renders column counted piece images.',
+    livedIn: 'Local commit 26bc273 (the earlier version of e12726c): the fork\'s docs and story.',
+    fix: 'e12726c, perf/stable-callbacks-styles: the docs say when an image is drawn again, and the column is named Piece image renders.',
+    demo: 'No demo: documentation and story text.',
   },
 ];

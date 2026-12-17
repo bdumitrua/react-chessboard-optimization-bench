@@ -400,6 +400,7 @@ tbody tr.group-start > * { border-top: 2px solid var(--color-line); }
 .bug-details > .bug-facts { padding: 0; }
 .bug-group { display: grid; gap: 0.75rem; }
 .clock { margin: 0 0 0.5rem; font-variant-numeric: tabular-nums; }
+.board-crash { margin: 0; padding: 1rem; border: 1px dashed var(--color-line); border-radius: 0.5rem; overflow-wrap: anywhere; }
 
 /* Review findings on the bugs index: cards, so nothing scrolls sideways on a phone. */
 .findings { display: grid; gap: 0.875rem; }

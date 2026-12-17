@@ -47,7 +47,7 @@ export default function BugsIndex() {
       <section className="findings" aria-labelledby="findings-title">
         <h2 id="findings-title">Review findings</h2>
         <p className="muted">
-          Every finding of both review rounds of PRs #242 and #243 and of the fix branches. opt and handlers are the
+          Every finding of the first two review rounds of PRs #242 and #243 and of the fix branches, and the fixed findings of the third. opt and handlers are the
           PR builds as published (0826b8c, 37e6c0c). A finding that only lived in a local commit has no live page.
         </p>
         <ul className="finding-list">

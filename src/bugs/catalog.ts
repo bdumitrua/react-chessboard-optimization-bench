@@ -1,7 +1,7 @@
 import type { BuildId } from '../builds.ts';
 
 /** Bugs on main from the most to the least severe, then our own regressions. */
-export const BUG_IDS = ['B4', 'B2', 'B9', 'B10', 'B8', 'B5', 'B3', 'B1', 'R1', 'R2'] as const;
+export const BUG_IDS = ['B4', 'B11', 'B2', 'B9', 'B10', 'B8', 'B5', 'B3', 'B1', 'R1', 'R2'] as const;
 export type BugId = (typeof BUG_IDS)[number];
 
 export type SeverityLevel = 'high' | 'medium' | 'low';
@@ -95,6 +95,46 @@ export const BUGS: Bug[] = [
     builds: STOCK_AND_FIXED,
   },
   {
+    id: 'B11',
+    slug: 'b11',
+    title: 'A board id that starts with a digit crashes the app on the first move',
+    severity: {
+      level: 'high',
+      why: 'The whole app disappears from the page. A game UUID used as the board id starts with a digit 10 times in 16, and useId() in React 19.0 returns ids with colons.',
+    },
+    summary:
+      'The board finds a square by building a CSS selector from its id. If the id is not a valid CSS name, for example a game UUID that starts with a digit, that lookup throws on the first animated move and React removes the whole app from the page. Until then the board works, so the crash does not look related to the id.',
+    tryIt: [
+      'Press Run on both boards, or press Play 1. e4 under each board.',
+      'Both boards use a UUID as their id (7c9e6679-…), with the build name appended. Moves take the default 0.3 s.',
+    ],
+    pageRuns: BOTH_BOARDS,
+    see: {
+      stock: 'The board disappears and the error takes its place. Here each board has its own error boundary, so only that board goes; in an app without one the whole page would go blank.',
+      fixed: 'The pawn slides to e4.',
+    },
+    status: 'Confirmed in a browser.',
+    problem:
+      'Piece.tsx measures the source square of an animated move with document.querySelector(`#${id}-square-${square}`). The id goes into the selector as it is, so an id that starts with a digit, or contains a colon, a dot or a space, does not make a valid selector. A leading digit or a colon makes querySelector throw a SyntaxError inside an effect, and without an error boundary React unmounts the whole app. A dot or a space does not throw but finds no square, so moves jump without a slide.',
+    cause:
+      'Piece.tsx builds a CSS selector from the board id. utils.ts already finds squares with getElementById, which accepts any id.',
+    steps: [
+      'Look at the stock board: it shows the start position, although its id starts with a digit.',
+      'Press Play 1. e4 under the stock board.',
+      'The board is replaced by the error, "… is not a valid selector".',
+      'Do the same under the fixed board: the pawn slides to e4.',
+    ],
+    scripted:
+      'Play 1. e4 sets the position after 1. e4, which the board animates. Run all resets the board first. Run on both boards does it on each board in turn.',
+    lookFor: {
+      stock: 'Result: "The board crashed on its first animated move" with the SyntaxError about the selector.',
+      fixed: 'Result: "No crash; the pawn slid: wP e2 → e4".',
+    },
+    fix: 'Branch fix/square-lookup-by-id (061e4e0): the square is found with getElementById. In the fixed build.',
+    code: ['src/Piece.tsx, the animation effect: document.querySelector(`#${id}-square-${sourceSquare}`)'],
+    builds: STOCK_AND_FIXED,
+  },
+  {
     id: 'B2',
     slug: 'b2',
     title: 'A quick reply after castling or promotion is undone for a moment',
@@ -176,7 +216,7 @@ export const BUGS: Bug[] = [
       stock: 'Single move: the result line reads "Slide: none, the pawn jumped". Castling: the result line says the knight was drawn on c3 during the animation.',
       fixed: 'Single move: the pawn slides from e7 to e5. Castling: the knight stays on b1 while the king and rook move.',
     },
-    fix: 'Branch fix/stale-manual-drop (9863e03): a drop counts only if the next position shows it. In the fixed build.',
+    fix: 'Branch fix/stale-manual-drop (8928614): a drop counts only if the next position shows it, that is, its piece has left the source square and a piece stands on the target square. In the fixed build.',
     code: [
       'src/ChessboardProvider.tsx, handleDragEnd: setManuallyDroppedPieceAndSquare after onPieceDrop returns true',
       'src/ChessboardProvider.tsx, position effect: the manual-drop branches read the mark without checking the new position',
@@ -411,7 +451,7 @@ export const BUGS: Bug[] = [
       handlers: 'After 1. e4 the result line counts 31 pieces with the wrong drag permission: all but the pawn on e4, which is drawn anew and asks canDragPiece when it appears.',
       handlersReviewed: 'Only Black can drag after 1. e4, only White after 1... e5.',
     },
-    fix: 'Branch perf/stable-callbacks-styles: 7b3b92b asks canDragPiece after every board render, in handlers-reviewed. opt had the same problem (counts P9), fixed in 5415da9 and 302a271 on perf/split-context-memo.',
+    fix: 'Branch perf/stable-callbacks-styles: b5cc295 asks canDragPiece after every board render, in handlers-reviewed. opt had the same problem (counts P9), fixed in 5415da9 and 302a271 on perf/split-context-memo.',
     code: ['Fork 37e6c0c, src/ChessboardProvider.tsx: useCanDragPiece and the canDragPiece store'],
     builds: ['handlers', 'handlersReviewed'],
   },
@@ -431,11 +471,11 @@ export const BUGS: Bug[] = [
       stock: 'Green line: only the drag.',
     },
     status:
-      'Not on main: a regression in opt and handlers before review. 302a271 fixed it only for touch events without pointer events; fb10874 fixes it for the order browsers use (pointerdown first). Confirmed on an Android phone: three finger taps on e2 gave three onSquareClick calls on opt and none on opt-reviewed and stock.',
+      'Not on main: a regression in opt and handlers before review. 302a271 fixed it only for touch events without pointer events; e412fb1 fixes it for the order browsers use (pointerdown first). Confirmed on an Android phone: three finger taps on e2 gave three onSquareClick calls on opt and none on opt-reviewed and stock.',
     problem:
       'With dragActivationDistance: 0 a touch on a piece starts a drag at once. The stock board treats such a touch only as a drag: onPieceDrag and onPieceDrop fire, onSquareClick does not. In opt and handlers before review, the same touch also fires onSquareClick when it ends on the square it started on, so an app that moves by taps and by drags gets both.',
     cause:
-      'opt replaced stock\'s isClickingOnMobile state with a drag counter: Square.tsx records it in a bubble-phase onTouchStart and fires onSquareClick at touchend if it did not change. dnd-kit starts the drag synchronously in the piece\'s own handler, which runs first, so the counter is recorded after the drag started and the touch passes as a tap. 302a271 moved it to onTouchStartCapture, but browsers send pointerdown before touchstart and dnd-kit\'s pointer sensor starts the drag in pointerdown. fb10874 records the counter in the capture phase of a touch pointerdown, before the piece\'s own handler, and in touchstart only when no pointerdown came first.',
+      'opt replaced stock\'s isClickingOnMobile state with a drag counter: Square.tsx records it in a bubble-phase onTouchStart and fires onSquareClick at touchend if it did not change. dnd-kit starts the drag synchronously in the piece\'s own handler, which runs first, so the counter is recorded after the drag started and the touch passes as a tap. 302a271 moved it to onTouchStartCapture, but browsers send pointerdown before touchstart and dnd-kit\'s pointer sensor starts the drag in pointerdown. e412fb1 records the counter in the capture phase of a touch pointerdown, before the piece\'s own handler, and in touchstart only when no pointerdown came first.',
     steps: [
       'Open this page on a phone, or in a desktop browser with device emulation (touch) on.',
       'Tap the white pawn on e2 of the opt board without moving your finger.',
@@ -447,13 +487,13 @@ export const BUGS: Bug[] = [
     lookFor: {
       optimized: 'Both scripted taps on e2 log onSquareClick e2 after the drop, and the result line says the touch counted as a drag and a click.',
       optimizedReviewed:
-        'Both scripted taps on e2 and a real phone: only the drag, no onSquareClick, as on stock. Before fb10874 the pointer and touch order still logged onSquareClick.',
+        'Both scripted taps on e2 and a real phone: only the drag, no onSquareClick, as on stock. Before e412fb1 the pointer and touch order still logged onSquareClick.',
       stock: 'Every tap on e2 is only a drag: onPieceDrag and onPieceDrop, no onSquareClick. onPieceClick never fires for a touch on any board: the square\'s touchend calls preventDefault, which cancels the click.',
     },
-    fix: 'Branch perf/split-context-memo: fb10874 (pointerdown capture), on top of 302a271 (touchstart capture). In opt-reviewed and every later build.',
+    fix: 'Branch perf/split-context-memo: e412fb1 (pointerdown capture for a primary touch or pen pointer, so a stylus and a second finger are covered too), on top of 302a271 (touchstart capture). In opt-reviewed and every later build.',
     code: [
       'Fork 0826b8c, src/Square.tsx: onTouchStart records dragStarts; onTouchEnd compares it',
-      'Fork fb10874, src/Square.tsx: onPointerDownCapture and onTouchStartCapture',
+      'Fork e412fb1, src/Square.tsx: onPointerDownCapture and onTouchStartCapture',
       'main, src/Square.tsx: isClickingOnMobile, reset by an effect when draggingPiece is set',
       'main, src/ChessboardProvider.tsx: RightClickCancelSensor (a PointerSensor) and TouchSensor without an activation constraint when dragActivationDistance is 0',
     ],

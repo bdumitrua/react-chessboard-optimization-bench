@@ -163,9 +163,9 @@ export const COUNT_SCENARIO_INFO: Record<CountScenario, ScenarioInfo> = {
   },
   P5: {
     measures: 'New boardStyle, squareStyle, lightSquareStyle, darkSquareStyle and notation style objects on every page render, as in the library\'s 3DBoard story.',
-    why: 'Every square reads these styles from the settings context, so new objects re-render every square. 7b3b92b keeps the previous object when a new style has the same keys and values.',
+    why: 'Every square reads these styles from the settings context, so new objects re-render every square. b5cc295 keeps the previous object when a new style has the same keys and values.',
     lookFor: 'Stock, opt, handlers and opt-reviewed: every square on each update. handlers-reviewed: no squares.',
-    fixedIn: 'handlers-reviewed (7b3b92b, branch perf/stable-callbacks-styles).',
+    fixedIn: 'handlers-reviewed (b5cc295, branch perf/stable-callbacks-styles).',
   },
   P6: {
     measures: 'A right-button drag from a1 to a8. On each square the pointer sends mouseover from the piece and the rank number before the square itself, and each bubbles to the square\'s handler.',
@@ -187,9 +187,9 @@ export const COUNT_SCENARIO_INFO: Record<CountScenario, ScenarioInfo> = {
   },
   P9: {
     measures: 'S1 with a canDragPiece made once (as with useCallback) that reads the side to move from a chess.js game in a ref. After each ply the run checks that exactly the side to move can drag. The Piece images column counts the piece SVGs drawn.',
-    why: 'opt and handlers before review ask canDragPiece again only when a piece\'s props or the function change, so their answers go stale (R1). The reviewed builds ask on every board render, and a piece whose answer changed renders again. 26bc273 keeps a piece\'s image element when only its cursor changes.',
+    why: 'opt and handlers before review ask canDragPiece again only when a piece\'s props or the function change, so their answers go stale (R1). The reviewed builds ask on every board render, and a piece whose answer changed renders again. e12726c keeps a piece\'s image element when only its cursor changes.',
     lookFor: 'Drag check: FAIL on opt and handlers, pass on the others. Piece images: handlers-reviewed draws almost none, only the pieces that moved; stock and opt-reviewed redraw every piece image on each move.',
-    fixedIn: 'Drag check: opt-reviewed (302a271) and handlers-reviewed (7b3b92b). Piece images: handlers-reviewed (26bc273).',
+    fixedIn: 'Drag check: opt-reviewed (302a271) and handlers-reviewed (b5cc295). Piece images: handlers-reviewed (e12726c).',
   },
   P10: {
     measures: 'S1 with the default showAnimations and 300 ms slides. Each step waits for its slide to finish.',
@@ -205,15 +205,15 @@ export const COUNT_SCENARIO_INFO: Record<CountScenario, ScenarioInfo> = {
   },
   P12: {
     measures: '100 parent updates with a squareStyles object built inline: ten entries (three highlights, six move dots and a hover outline) with the same content on every update.',
-    why: 'Stock and the opt builds pass squareStyles through a context every square reads, so a new object re-renders every square. handlers gives each square its own entry, which is a new object on each update. 26bc273 keeps entries whose styles are equal.',
+    why: 'Stock and the opt builds pass squareStyles through a context every square reads, so a new object re-renders every square. handlers gives each square its own entry, which is a new object on each update. e12726c keeps entries whose styles are equal.',
     lookFor: 'Stock, opt and opt-reviewed: every square on each update. handlers: the ten styled squares on each update. handlers-reviewed and fixed: no squares.',
-    fixedIn: 'handlers-reviewed (26bc273, branch perf/stable-callbacks-styles).',
+    fixedIn: 'handlers-reviewed (e12726c, branch perf/stable-callbacks-styles).',
   },
   P13: {
     measures: '100 parent updates with a canDragPiece made once that reads a lock from a ref. The lock flips every 10 updates without a position change; after each flip the run checks that every piece\'s aria-disabled matches the lock.',
-    why: 'opt and handlers before review ask canDragPiece again only when a piece\'s props or the function change, so a flip of the lock is never seen. 5415da9 asked again on position changes only. 302a271 and 7b3b92b ask on every board render.',
+    why: 'opt and handlers before review ask canDragPiece again only when a piece\'s props or the function change, so a flip of the lock is never seen. 5415da9 asked again on position changes only. 302a271 and b5cc295 ask on every board render.',
     lookFor: 'Drag check: pass on stock, opt-reviewed, handlers-reviewed and fixed. FAIL on opt and handlers in 5 of 10 checks: every flip to locked leaves the pieces draggable.',
-    fixedIn: 'opt-reviewed (302a271) and handlers-reviewed (7b3b92b).',
+    fixedIn: 'opt-reviewed (302a271) and handlers-reviewed (b5cc295).',
   },
 };
 

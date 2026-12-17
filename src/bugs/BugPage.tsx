@@ -7,6 +7,7 @@ import PageRuns from './PageRuns.tsx';
 import type { DemoProps } from './DemoParts.tsx';
 import B1Demo from './demos/B1.tsx';
 import B10Demo from './demos/B10.tsx';
+import B11Demo from './demos/B11.tsx';
 import B2Demo from './demos/B2.tsx';
 import B3Demo from './demos/B3.tsx';
 import B4Demo from './demos/B4.tsx';
@@ -25,6 +26,7 @@ const DEMOS: Record<BugId, ComponentType<DemoProps>> = {
   B8: B8Demo,
   B9: B9Demo,
   B10: B10Demo,
+  B11: B11Demo,
   R1: R1Demo,
   R2: R2Demo,
 };
