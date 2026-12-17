@@ -318,7 +318,7 @@ export const BUGS: Bug[] = [
     slug: 'r2',
     title: 'A touch on a piece also counts as a click (our regression)',
     status:
-      'Not on main: a regression in opt and handlers before review. 302a271 fixed it only for touch events without pointer events; fb10874 fixes it for the order browsers use (pointerdown first). Not verified on a phone yet.',
+      'Not on main: a regression in opt and handlers before review. 302a271 fixed it only for touch events without pointer events; fb10874 fixes it for the order browsers use (pointerdown first). Confirmed on an Android phone: three finger taps on e2 gave three onSquareClick calls on opt and none on opt-reviewed and stock.',
     problem:
       'With dragActivationDistance: 0 a touch on a piece starts a drag at once. The stock board treats such a touch only as a drag: onPieceDrag and onPieceDrop fire, onSquareClick does not. In opt and handlers before review, the same touch also fires onSquareClick when it ends on the square it started on, so an app that moves by taps and by drags gets both.',
     cause:
