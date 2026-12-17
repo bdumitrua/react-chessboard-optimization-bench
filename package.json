@@ -18,8 +18,11 @@
   "dependencies": {
     "chess.js": "1.4.0",
     "react": "19.3.1",
+    "react-chessboard-fixed": "file:vendor/react-chessboard-fixed.tgz",
     "react-chessboard-handlers": "file:vendor/react-chessboard-handlers.tgz",
+    "react-chessboard-handlers-reviewed": "file:vendor/react-chessboard-handlers-reviewed.tgz",
     "react-chessboard-opt": "file:vendor/react-chessboard-opt.tgz",
+    "react-chessboard-opt-reviewed": "file:vendor/react-chessboard-opt-reviewed.tgz",
     "react-chessboard-stock": "npm:react-chessboard@5.12.4",
     "react-dom": "19.3.1"
   },

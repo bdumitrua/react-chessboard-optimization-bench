@@ -1,9 +1,7 @@
-import { Chessboard as HandlersChessboard } from 'react-chessboard-handlers';
-import { Chessboard as OptimizedChessboard } from 'react-chessboard-opt';
-import { Chessboard as StockChessboard } from 'react-chessboard-stock';
 import type { ChessboardOptions } from 'react-chessboard-stock';
 
 import { boardColors } from '../boardColors.ts';
+import { BUILDS } from '../builds.ts';
 import { dragPositionFor, type BenchFrame, type BenchVariant, type BoardSize } from './bench.ts';
 
 type Props = {
@@ -11,12 +9,6 @@ type Props = {
   size: BoardSize;
   frame: BenchFrame | null;
   onDrop?: ChessboardOptions['onPieceDrop'];
-};
-
-const BOARDS = {
-  stock: StockChessboard,
-  optimized: OptimizedChessboard,
-  handlers: HandlersChessboard,
 };
 
 // S2 gives each build this exact object on every parent update.
@@ -59,6 +51,6 @@ function optionsFor(size: BoardSize, frame: BenchFrame | null, onDrop: Props['on
 
 export default function BenchBoard({ variant, size, frame, onDrop }: Props) {
   const options = optionsFor(size, frame, onDrop);
-  const Chessboard = BOARDS[variant];
+  const { Chessboard } = BUILDS[variant].module;
   return <Chessboard options={options} />;
 }

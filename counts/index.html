@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Render Counts | React Chessboard</title>
+    <script>
+      // React DOM registers with this hook when it loads and then reports every commit to it, so the script must run
+      // before any module. If React DevTools already installed a hook, wrap its commit handler instead.
+      (function () {
+        var listeners = new Set();
+        function notify(root) {
+          listeners.forEach(function (listener) {
+            listener(root);
+          });
+        }
+        var hook = window.__REACT_DEVTOOLS_GLOBAL_HOOK__;
+        if (hook) {
+          var original = hook.onCommitFiberRoot;
+          hook.onCommitFiberRoot = function (id, root) {
+            notify(root);
+            return typeof original === 'function' ? original.apply(this, arguments) : undefined;
+          };
+        } else {
+          var nextId = 0;
+          window.__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
+            supportsFiber: true,
+            renderers: new Map(),
+            inject: function (renderer) {
+              nextId += 1;
+              this.renderers.set(nextId, renderer);
+              return nextId;
+            },
+            onCommitFiberRoot: function (id, root) {
+              notify(root);
+            },
+            onCommitFiberUnmount: function () {},
+            onPostCommitFiberRoot: function () {},
+            checkDCE: function () {},
+          };
+        }
+        window.__renderCountListeners = listeners;
+      })();
+    </script>
+    <link rel="stylesheet" href="../src/styles.css" />
+  </head>
+  <body>
+    <main class="page" id="root"></main>
+    <script type="module" src="../src/counts/main.tsx"></script>
+  </body>
+</html>

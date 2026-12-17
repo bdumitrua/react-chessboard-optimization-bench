@@ -1,0 +1,216 @@
+import type { CountScenario } from '../counts/scenarios.ts';
+import type { BugId } from './catalog.ts';
+
+/**
+ * One row per finding of both review rounds of the fork's PRs #242 and #243, and of the fix branches. "opt" and
+ * "handlers" are the PR builds as published (0826b8c, 37e6c0c); a commit that was never packed has no live page.
+ */
+export type Finding = {
+  id: string;
+  /** What was wrong. */
+  finding: string;
+  /** Where it lived: main, the published PR builds, or only a local commit. */
+  livedIn: string;
+  /** The commit and branch that fix it, or why it stays. */
+  fix: string;
+  /** Where it is demonstrated, or "No demo" with the reason. */
+  demo: string;
+  /** The bug page that shows it, linked from the bugs index. */
+  page?: BugId;
+  /** Render count scenarios that show it. */
+  scenarios?: CountScenario[];
+};
+
+export const FINDINGS: Finding[] = [
+  {
+    id: 'M1',
+    finding: 'A custom squareRenderer re-rendered squares whose piece stayed: each FEN parse makes new piece objects, and opt passed them to the squares as props.',
+    livedIn: 'opt and handlers. On main every square renders on every move anyway.',
+    fix: '5415da9, perf/split-context-memo: squares build the piece object from their own piece type.',
+    demo: 'Counts P1.',
+    scenarios: ['P1'],
+  },
+  {
+    id: 'M2',
+    finding: 'Square handlers read the piece from a live-state ref that the provider writes in a layout effect, after render, instead of reporting what the square shows.',
+    livedIn: 'opt and handlers.',
+    fix: '5415da9, perf/split-context-memo: square handlers report the piece from their own props. The provider\'s drag handlers still read the ref.',
+    demo: 'No demo: a user event runs after the commit, when the ref is already written, so no difference shows in this setup.',
+  },
+  {
+    id: 'M3',
+    finding: 'The arrows layer and spare pieces re-rendered on every move, and a new arrows array re-rendered every square.',
+    livedIn: 'main, opt and handlers.',
+    fix: '5415da9, perf/split-context-memo: the live context is split into position, dragged piece and arrows; the arrows layer is memoized and spare pieces read only the dragged piece.',
+    demo: 'Counts P3 (arrows layer and spare piece columns) and P4.',
+    scenarios: ['P3', 'P4'],
+  },
+  {
+    id: 'M4',
+    finding: 'Ranks read as one character in slides and promotion detection (the same as B1).',
+    livedIn: 'main.',
+    fix: '707716e, fix/multi-digit-ranks.',
+    demo: 'Page B1.',
+    page: 'B1',
+  },
+  {
+    id: 'B1',
+    finding: 'Moves past rank 9 slide the wrong way, and promotions onto rank 10 or higher are not detected.',
+    livedIn: 'main.',
+    fix: '707716e, fix/multi-digit-ranks.',
+    demo: 'Page B1.',
+    page: 'B1',
+  },
+  {
+    id: 'B2',
+    finding: 'The castling-drop and promotion branches start a timeout without a cleanup, so a quick reply is undone for a moment.',
+    livedIn: 'main.',
+    fix: '315c101, fix/animation-timeout-cleanup.',
+    demo: 'Page B2.',
+    page: 'B2',
+  },
+  {
+    id: 'B3',
+    finding: 'onArrowsChange fires with [] on every left click, even with no arrows.',
+    livedIn: 'main.',
+    fix: 'b657cbc, fix/clear-arrows-only-when-present.',
+    demo: 'Page B3; counts P7.',
+    page: 'B3',
+    scenarios: ['P7'],
+  },
+  {
+    id: 'B4',
+    finding: 'An equal object position runs the position effect again: it erases drawn arrows and, during a slide, jumps the moving piece to its target.',
+    livedIn: 'main.',
+    fix: '00fe5f8, fix/skip-unchanged-position.',
+    demo: 'Page B4 (both symptoms); counts P8.',
+    page: 'B4',
+    scenarios: ['P8'],
+  },
+  {
+    id: 'B5',
+    finding: 'A drop with animations off leaves the manual-drop mark set, so the next move after turning animations on jumps.',
+    livedIn: 'main.',
+    fix: 'c3a2c57, fix/manual-drop-without-animation.',
+    demo: 'Page B5.',
+    page: 'B5',
+  },
+  {
+    id: 'B6',
+    finding: 'Flipping the board during a slide cuts the slide short.',
+    livedIn: 'main.',
+    fix: 'Not fixed: changing orientation sets the final position at once.',
+    demo: 'Page B6.',
+    page: 'B6',
+  },
+  {
+    id: 'B7',
+    finding: 'canDragPiece gets the piece type as a spare piece\'s square; onPieceDrag gets null.',
+    livedIn: 'main.',
+    fix: 'Not fixed: an API design question, left to the maintainer.',
+    demo: 'Page B7.',
+    page: 'B7',
+  },
+  {
+    id: 'B8',
+    finding: 'Castling by drag during the opponent\'s slide builds its intermediate board from the position before that move, so the move looks undone.',
+    livedIn: 'main.',
+    fix: 'c143557, fix/animation-timeout-cleanup.',
+    demo: 'Page B8.',
+    page: 'B8',
+  },
+  {
+    id: 'B9',
+    finding: 'A drop that onPieceDrop accepted but the app did not apply stays marked, and the next position is taken for it.',
+    livedIn: 'main.',
+    fix: '9863e03, fix/stale-manual-drop.',
+    demo: 'Page B9.',
+    page: 'B9',
+  },
+  {
+    id: 'B10',
+    finding: 'A position applied at once (a manual drop, or animations off) leaves a cut-short slide\'s moves and waiting position behind.',
+    livedIn: 'main.',
+    fix: 'c143557, fix/animation-timeout-cleanup.',
+    demo: 'Page B10.',
+    page: 'B10',
+  },
+  {
+    id: 'R1',
+    finding: 'A stable canDragPiece that reads the side to move went stale: pieces asked it again only when their props or the function changed.',
+    livedIn: 'opt and handlers.',
+    fix: '5415da9 and 302a271, perf/split-context-memo; 7b3b92b, perf/stable-callbacks-styles.',
+    demo: 'Page R1; counts P9 (drag check).',
+    page: 'R1',
+    scenarios: ['P9'],
+  },
+  {
+    id: 'R2',
+    finding: 'With dragActivationDistance 0, a touch on a piece also fired onSquareClick: the square recorded the drag counter after dnd-kit had started the drag.',
+    livedIn: 'opt and handlers.',
+    fix: '302a271 (touchstart capture) and fb10874 (pointerdown capture, the order browsers use), perf/split-context-memo.',
+    demo: 'Page R2.',
+    page: 'R2',
+  },
+  {
+    id: 'R3',
+    finding: 'stylesEqual treated { outline: undefined, borderRadius: \'4px\' } and { borderRadius: \'4px\', boxShadow: \'0 0 0 4px red\' } as equal: the key counts match, and previous.outline === next.outline is undefined === undefined because next has no outline. Such a style change was ignored.',
+    livedIn: 'Only local commit 7b3b92b, never in a packed build.',
+    fix: '26bc273, perf/stable-callbacks-styles: a key counts only if it is in next.',
+    demo: 'No demo: no packed build has it.',
+  },
+  {
+    id: 'R4',
+    finding: 'The first version of fix/skip-unchanged-position returned early inside the position effect. React had already run the effect\'s cleanup, which cleared the running slide\'s timeout, so the slide never finished.',
+    livedIn: 'Only local commit a538a22, never packed.',
+    fix: '00fe5f8, fix/skip-unchanged-position: the render-time useSamePosition keeps the previous object, so the effect does not run at all.',
+    demo: 'No demo: never packed.',
+  },
+  {
+    id: 'P5',
+    finding: 'Inline style objects (board, square, light, dark and notation styles) re-rendered every square on each parent render.',
+    livedIn: 'main, opt, handlers and opt-reviewed.',
+    fix: '7b3b92b, perf/stable-callbacks-styles: a style with the same keys and values keeps the previous object.',
+    demo: 'Counts P5; the fork\'s Render Counts story S7.',
+    scenarios: ['P5'],
+  },
+  {
+    id: 'P6',
+    finding: 'Hovering the same square while drawing an arrow set new state on every mouseover.',
+    livedIn: 'main, opt and handlers.',
+    fix: '5415da9, perf/split-context-memo.',
+    demo: 'Counts P6.',
+    scenarios: ['P6'],
+  },
+  {
+    id: 'P9',
+    finding: 'With a turn-based canDragPiece, a piece whose drag answer changed rendered its image again, so every piece image was redrawn on each move.',
+    livedIn: 'Local commit 7b3b92b. main and opt-reviewed redraw piece images for their own reasons.',
+    fix: '26bc273, perf/stable-callbacks-styles: a piece keeps its image element while only its cursor or slide style changes.',
+    demo: 'Counts P9, Piece images column: handlers-reviewed should draw almost none.',
+    scenarios: ['P9'],
+  },
+  {
+    id: 'P12',
+    finding: 'A squareStyles object rebuilt inline with equal content re-rendered every square (main, opt) or the styled squares (handlers) on each parent render.',
+    livedIn: 'main, opt, handlers and opt-reviewed.',
+    fix: '26bc273, perf/stable-callbacks-styles: entries with equal styles keep their previous objects.',
+    demo: 'Counts P12.',
+    scenarios: ['P12'],
+  },
+  {
+    id: 'P13',
+    finding: 'canDragPiece was asked again only on position changes, so a stable predicate that reads other state, such as a lock, stayed stale.',
+    livedIn: 'Local commit 5415da9 (asked on position changes only). opt and handlers never asked again at all.',
+    fix: '302a271, perf/split-context-memo, and 7b3b92b, perf/stable-callbacks-styles: pieces ask on every board render.',
+    demo: 'Counts P13: fails on opt and handlers; 5415da9 was never packed.',
+    scenarios: ['P13'],
+  },
+  {
+    id: 'D1',
+    finding: 'Docs and the fork\'s Render Counts story: when squares, pieces and canDragPiece are checked again, that board-wide options also redraw squares and pieces, and S4\'s highlight missing from the story.',
+    livedIn: 'The fork\'s docs and stories.',
+    fix: '5415da9 and 302a271, perf/split-context-memo; 7b3b92b, perf/stable-callbacks-styles (stories S6 and S7 added).',
+    demo: 'No demo: documentation and story changes.',
+  },
+];

@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   DRAG_PATH,
   DRAG_REPEATS,
+  VARIANTS,
+  defaultVariants,
   dragPositionFor,
   framesFor,
   mergeRow,
@@ -14,6 +16,8 @@ import {
 } from './bench.ts';
 import { measurePaints } from './paint.ts';
 import { boardBenchReport, scenarioBands } from './report.ts';
+
+const THREE_BUILDS = ['stock', 'optimized', 'handlers'] as const;
 
 // First 60 plies of Kasparov vs. Topalov (1999), in UCI notation.
 const REFERENCE_MOVES = [
@@ -26,7 +30,7 @@ const REFERENCE_MOVES = [
 ];
 
 describe('board benchmark', () => {
-  it('runs only stock and handlers on 16x16, alternating the starting build', async () => {
+  it('runs stock and the full optimization before and after review on 16x16 by default, rotating the start', async () => {
     const variants: string[] = [];
     const rows: string[] = [];
     const error = await runBenchmark(['S5'], async ({ variant }) => {
@@ -35,8 +39,24 @@ describe('board benchmark', () => {
     }, ({ variant }) => rows.push(variant), 16);
 
     expect(error).toBeNull();
-    expect(variants).toEqual(['stock', 'handlers', 'handlers', 'stock', 'stock', 'handlers']);
-    expect(rows).toEqual(['stock', 'handlers']);
+    expect(variants).toEqual([
+      'stock', 'handlers', 'handlersReviewed',
+      'handlers', 'handlersReviewed', 'stock',
+      'handlersReviewed', 'stock', 'handlers',
+    ]);
+    expect(rows).toEqual(['stock', 'handlers', 'handlersReviewed']);
+  });
+
+  it('runs all five builds on 8x8 by default and only the chosen builds, in the given order, otherwise', async () => {
+    expect(defaultVariants(8)).toEqual(VARIANTS);
+    const chosen: string[] = [];
+    const error = await runBenchmark(['S2'], async ({ variant }) => {
+      chosen.push(variant);
+      return { workTimes: [1], frameTimes: [16], longFrames: null };
+    }, () => {}, 8, ['handlersReviewed', 'stock']);
+
+    expect(error).toBeNull();
+    expect(chosen).toEqual(['handlersReviewed', 'stock', 'stock', 'handlersReviewed', 'handlersReviewed', 'stock']);
   });
 
   it('replays all 60 plies in the a1-h8 quadrant while the other quadrants keep the start position', () => {
@@ -107,6 +127,8 @@ describe('board benchmark', () => {
         };
       },
       (row) => rows.push(row),
+      8,
+      THREE_BUILDS,
     );
 
     expect(error).toBeNull();
@@ -227,6 +249,8 @@ describe('board benchmark', () => {
         return { workTimes: [1], frameTimes: [16], longFrames: null };
       },
       (row) => rows.push(row),
+      8,
+      THREE_BUILDS,
     );
 
     expect(error).toBe('Scenario S4 failed. Example error');
