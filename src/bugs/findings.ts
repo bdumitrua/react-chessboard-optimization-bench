@@ -3,7 +3,7 @@ import type { BugId } from './catalog.ts';
 
 /**
  * One row per finding of the first two review rounds of the fork's PRs #242 and #243 and of the fix branches, and per
- * fixed finding of the third. "opt" and "handlers" are the PR builds as published (0826b8c, 37e6c0c); a commit that was
+ * fixed finding of the third and fourth (the fourth reviewed the one-PR alternative and the fix copies). "opt" and "handlers" are the PR builds as published (0826b8c, 37e6c0c); a commit that was
  * never packed has no live page.
  */
 export type Finding = {
@@ -108,7 +108,7 @@ export const FINDINGS: Finding[] = [
     id: 'B9',
     finding: 'A drop that onPieceDrop accepted but the app did not apply stays marked, and the next position is taken for it.',
     livedIn: 'main.',
-    fix: '8928614, fix/stale-manual-drop.',
+    fix: 'a7d2e5b, fix/stale-manual-drop.',
     demo: 'Page B9.',
     page: 'B9',
   },
@@ -127,6 +127,14 @@ export const FINDINGS: Finding[] = [
     fix: '061e4e0, fix/square-lookup-by-id: the square is found with getElementById.',
     demo: 'Page B11.',
     page: 'B11',
+  },
+  {
+    id: 'B12',
+    finding: 'On macOS and Linux the right-click event comes when the button is pressed, before the arrow ends, so the mark that an arrow ended on a square stayed set and swallowed the next right-click on that square.',
+    livedIn: 'main.',
+    fix: '65f842b, fix/right-click-after-arrow: every mousedown on a square clears the mark, which is now a ref.',
+    demo: 'Page B12.',
+    page: 'B12',
   },
   {
     id: 'R1',
@@ -162,8 +170,8 @@ export const FINDINGS: Finding[] = [
   {
     id: 'R5',
     finding: 'The first check of fix/stale-manual-drop counted a drop when a piece of its colour stood on the target square. A drop applied together with a reply that captured there looked refused and slid back from before the drop, and an unrelated move onto the target square, such as castling onto g1 after a refused Ne2-g1, was taken for the drop.',
-    livedIn: 'Local commit 9863e03 (the earlier version of 8928614), in the fixed build before the third round.',
-    fix: '8928614, fix/stale-manual-drop: a drop counts only when its piece has left the source square and a piece stands on the target square.',
+    livedIn: 'Local commit 9863e03 (the earlier version of a7d2e5b), in the fixed build before the third round.',
+    fix: 'a7d2e5b, fix/stale-manual-drop: a drop counts only when its piece has left the source square and a piece stands on the target square.',
     demo: 'No demo: page B9 shows the refused drop, which both checks handle.',
   },
   {
@@ -172,6 +180,41 @@ export const FINDINGS: Finding[] = [
     livedIn: 'opt and handlers, and local commit fb10874 (the earlier version of e412fb1) in opt-reviewed, handlers-reviewed and fixed before the third round.',
     fix: 'e412fb1, perf/split-context-memo: the counter is read for a primary touch or pen pointer.',
     demo: 'No demo: it needs a stylus or two fingers; page R2 shows the touch case.',
+  },
+  {
+    id: 'R7',
+    finding: 'fix/stale-manual-drop still counted a piece put back on its own square, with onPieceDrop returning true, as shown when the next move captured on that square, so the capture jumped instead of sliding.',
+    livedIn: '8928614, fix/stale-manual-drop, in the fixed build before the fourth round, and its copy 40ea7fc on fix/stale-manual-drop-min.',
+    fix: 'a7d2e5b, fix/stale-manual-drop, and 0fd1ccd, fix/stale-manual-drop-min: a drop onto its own square never counts.',
+    demo: 'No demo: page B9 refuses a drop back onto the same square, as most apps do.',
+  },
+  {
+    id: 'R8',
+    finding: 'Inside ChessboardProvider, a render of <Chessboard /> without a provider render did not ask canDragPiece again, so a stable predicate that reads a ref, such as a lock, stayed stale until the provider rendered. On main such a render reached every piece.',
+    livedIn: 'handlers-reviewed (e12726c, perf/stable-callbacks-styles) and simple before the fourth round (1da6528).',
+    fix: '93fbcbc, perf/board-renders-min: Chessboard makes the pieces ask again after each of its renders. Not fixed in perf/stable-callbacks-styles.',
+    demo: 'No demo: it needs a component inside ChessboardProvider that renders <Chessboard /> on its own state, which no page or count scenario has.',
+  },
+  {
+    id: 'R9',
+    finding: 'The one-PR alternative compared options part by part with no depth limit, so app data kept in an arrow with a cycle in it overflowed the stack during render and unmounted the board.',
+    livedIn: 'simple before the fourth round (1da6528).',
+    fix: '93fbcbc, perf/board-renders-min: values below an option\'s entries (a square\'s style, an arrow, a piece) are compared by identity.',
+    demo: 'No demo: it needs app data with a cycle inside an arrow.',
+  },
+  {
+    id: 'R10',
+    finding: 'fix/skip-unchanged-position-min compared object positions through JSON.stringify: the same pieces in another key order counted as a change, a BigInt in a piece threw during render, and a piece\'s own toJSON could hide a promotion. A FEN that changed only its move counters or en passant square still ran the position effect, as on main.',
+    livedIn: 'Local commit b7152f0, never packed. The FEN case is also on main and in 00fe5f8, fix/skip-unchanged-position.',
+    fix: '86525ee, fix/skip-unchanged-position-min: the key is the sorted squares with their piece types, or the FEN\'s placement field. 00fe5f8 still runs the effect for such a FEN.',
+    demo: 'No demo: the fix copies are in no packed build.',
+  },
+  {
+    id: 'R11',
+    finding: 'fix/animation-timeout-cleanup-min cleared positionDifferences with a new empty object on every manual drop and on every position with animations off, so on main every piece rendered once more.',
+    livedIn: 'Local commit f222521, never packed.',
+    fix: '80659a6, fix/animation-timeout-cleanup-min: an empty object is kept, as noPositionDifferences does in the original branch.',
+    demo: 'No demo: never packed.',
   },
   {
     id: 'P5',
@@ -226,5 +269,12 @@ export const FINDINGS: Finding[] = [
     livedIn: 'Local commit 26bc273 (the earlier version of e12726c): the fork\'s docs and story.',
     fix: 'e12726c, perf/stable-callbacks-styles: the docs say when an image is drawn again, and the column is named Piece image renders.',
     demo: 'No demo: documentation and story text.',
+  },
+  {
+    id: 'D3',
+    finding: 'The one-PR alternative\'s docs said a square calls squareRenderer again when any board-wide option changes, and its commit message said new handler functions re-render nothing; they re-render the board and the drag overlay.',
+    livedIn: 'simple before the fourth round (1da6528): the fork\'s docs and commit message.',
+    fix: '93fbcbc, perf/board-renders-min: the docs name the options, and the message says no squares or pieces.',
+    demo: 'No demo: documentation and commit text.',
   },
 ];

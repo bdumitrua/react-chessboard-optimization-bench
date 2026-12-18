@@ -21,6 +21,9 @@ function fire(target: Element, type: MouseType, button: Button, buttons: number)
   );
 }
 
+/** When the system sends contextmenu: Windows after the right button is released, macOS and Linux as it is pressed. */
+export type MenuAt = 'release' | 'press';
+
 /** The inner notation span holds the rank number on the first file and the file letter on the first rank. */
 const NOTATION = ':scope > span span';
 
@@ -29,7 +32,11 @@ const NOTATION = ':scope > span span';
  * from the piece and the notation under it before the square itself, and each one bubbles to the square's handler.
  * The path's squares are looked up now and their elements again at each action, in case the board replaced them.
  */
-export function arrowDrawingActions(root: ParentNode, path: readonly string[]): (() => void)[] {
+export function arrowDrawingActions(
+  root: ParentNode,
+  path: readonly string[],
+  menuAt: MenuAt = 'release',
+): (() => void)[] {
   const [first, ...rest] = path;
   const last = path.at(-1);
   if (!first || !last || rest.length === 0) throw new Error('An arrow needs at least two squares');
@@ -46,13 +53,33 @@ export function arrowDrawingActions(root: ParentNode, path: readonly string[]): 
     });
   });
   return [
-    () => fire(squareCell(root, first), 'mousedown', 2, 2),
+    () => {
+      const cell = squareCell(root, first);
+      fire(cell, 'mousedown', 2, 2);
+      if (menuAt === 'press') fire(cell, 'contextmenu', 2, 2);
+    },
     ...crossings,
     () => {
       const cell = squareCell(root, last);
       fire(cell, 'mouseup', 2, 0);
       // Windows sends contextmenu after the release; the board ends the arrow there.
-      fire(cell, 'contextmenu', 2, 0);
+      if (menuAt === 'release') fire(cell, 'contextmenu', 2, 0);
+    },
+  ];
+}
+
+/** A right click on the square without moving, as two actions: press, then release, each with contextmenu where the system sends it. */
+export function rightClickActions(root: ParentNode, square: string, menuAt: MenuAt): (() => void)[] {
+  return [
+    () => {
+      const cell = squareCell(root, square);
+      fire(cell, 'mousedown', 2, 2);
+      if (menuAt === 'press') fire(cell, 'contextmenu', 2, 2);
+    },
+    () => {
+      const cell = squareCell(root, square);
+      fire(cell, 'mouseup', 2, 0);
+      if (menuAt === 'release') fire(cell, 'contextmenu', 2, 0);
     },
   ];
 }

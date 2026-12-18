@@ -113,14 +113,14 @@ export const BUILDS: Record<BuildId, Build> = {
     alias: 'react-chessboard-simple',
     label: 'One-PR alternative',
     tag: 'simple, one PR',
-    commit: '1da6528',
+    commit: '93fbcbc',
     module: { Chessboard: SimpleChessboard, ChessboardProvider: SimpleProvider, SparePiece: SimpleSparePiece },
   },
   fixed: {
     alias: 'react-chessboard-fixed',
     label: 'Fixed (local)',
     tag: 'fixed (local)',
-    commit: '6b5bab6',
+    commit: 'ba1089f',
     module: { Chessboard: FixedChessboard, ChessboardProvider: FixedProvider, SparePiece: FixedSparePiece },
   },
 };

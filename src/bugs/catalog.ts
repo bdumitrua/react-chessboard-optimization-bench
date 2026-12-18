@@ -1,7 +1,7 @@
 import type { BuildId } from '../builds.ts';
 
 /** Bugs on main from the most to the least severe, then our own regressions. */
-export const BUG_IDS = ['B4', 'B11', 'B2', 'B9', 'B10', 'B8', 'B5', 'B3', 'B1', 'R1', 'R2'] as const;
+export const BUG_IDS = ['B4', 'B11', 'B2', 'B9', 'B10', 'B8', 'B5', 'B12', 'B3', 'B1', 'R1', 'R2'] as const;
 export type BugId = (typeof BUG_IDS)[number];
 
 export type SeverityLevel = 'high' | 'medium' | 'low';
@@ -216,7 +216,7 @@ export const BUGS: Bug[] = [
       stock: 'Single move: the result line reads "Slide: none, the pawn jumped". Castling: the result line says the knight was drawn on c3 during the animation.',
       fixed: 'Single move: the pawn slides from e7 to e5. Castling: the knight stays on b1 while the king and rook move.',
     },
-    fix: 'Branch fix/stale-manual-drop (8928614): a drop counts only if the next position shows it, that is, its piece has left the source square and a piece stands on the target square. In the fixed build.',
+    fix: 'Branch fix/stale-manual-drop (a7d2e5b): a drop counts only if the next position shows it, that is, its piece has left the source square and a piece stands on the target square. In the fixed build.',
     code: [
       'src/ChessboardProvider.tsx, handleDragEnd: setManuallyDroppedPieceAndSquare after onPieceDrop returns true',
       'src/ChessboardProvider.tsx, position effect: the manual-drop branches read the mark without checking the new position',
@@ -347,6 +347,46 @@ export const BUGS: Bug[] = [
     code: [
       'src/ChessboardProvider.tsx: handleDragEnd sets manuallyDroppedPieceAndSquare; the position effect returns at !showAnimations before clearing it',
     ],
+    builds: STOCK_AND_FIXED,
+  },
+  {
+    id: 'B12',
+    slug: 'b12',
+    title: 'On macOS and Linux, the first right-click on the square where an arrow ended is lost',
+    severity: {
+      level: 'low',
+      why: 'Only on macOS and Linux, and once per arrow: an app that marks a square on right-click misses that mark, and the user has to click again.',
+    },
+    summary:
+      'After you draw an arrow with the right mouse button, the board ignores the next right-click on the square where the arrow ended, so the app does not hear about it. Windows is not affected: there the browser reports a right-click after the button is released, while macOS and Linux report it as soon as the button goes down.',
+    tryIt: [
+      'Press Run on both boards: it draws an arrow from e2 to e4, then right-clicks e4 twice. The page sends the mouse events in the order macOS and Linux use.',
+      'Or by hand on macOS or Linux: draw an arrow from e2 to e4 with the right mouse button, then right-click e4.',
+    ],
+    pageRuns: BOTH_BOARDS,
+    see: {
+      stock: 'The first right-click on e4 does not reach the app, the second one does: 1 of 2.',
+      fixed: 'Both right-clicks on e4 reach the app: 2 of 2.',
+    },
+    status: 'Confirmed in a browser with the mouse events in the macOS and Linux order.',
+    problem:
+      'A square remembers that an arrow ended on it, so that the right-click event that follows the arrow does not call onSquareRightClick. Only that event cleared the mark. On Windows the event comes after the button is released, after the arrow ends, so this works. On macOS and Linux it comes when the button is pressed, before the arrow ends, so the mark stays and swallows the next real right-click on that square. On these systems starting an arrow also reports a right-click on its first square, on both boards: when the button goes down, the board cannot know yet that an arrow will follow.',
+    cause:
+      'Square.tsx sets isDrawingArrow on the mouseup that finishes an arrow and clears it only in onContextMenu, the handler of the right-click event.',
+    steps: [
+      'Press Draw arrow e2 → e4 under the stock board. The log shows onSquareRightClick(e2) from the press that starts the arrow.',
+      'Press Right-click e4: the log says "No call for e4", and the result counts 0 of 1.',
+      'Press Right-click e4 again: now onSquareRightClick(e4) appears.',
+      'Do the same under the fixed board: every right-click on e4 reaches the app.',
+    ],
+    scripted:
+      'Draw arrow e2 → e4 presses the right button on e2 and sends the right-click event at once, moves over e3 to e4 and releases there, with no right-click event after the release. Right-click e4 presses and releases on e4 the same way. Run all draws the arrow and right-clicks e4 twice. Reset clears the count.',
+    lookFor: {
+      stock: 'Right-clicks on e4 that reached the app: 1 of 2, and "No call for e4" after the first click.',
+      fixed: 'Right-clicks on e4 that reached the app: 2 of 2.',
+    },
+    fix: 'Branch fix/right-click-after-arrow (65f842b): every mousedown on a square clears the mark. In the fixed build.',
+    code: ['src/Square.tsx: isDrawingArrow, set in onMouseUp when an arrow ends and cleared only in onContextMenu'],
     builds: STOCK_AND_FIXED,
   },
   {
