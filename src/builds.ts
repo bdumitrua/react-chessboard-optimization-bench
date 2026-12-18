@@ -25,6 +25,11 @@ import {
   SparePiece as OptimizedReviewedSparePiece,
 } from 'react-chessboard-opt-reviewed';
 import {
+  Chessboard as SimpleChessboard,
+  ChessboardProvider as SimpleProvider,
+  SparePiece as SimpleSparePiece,
+} from 'react-chessboard-simple';
+import {
   Chessboard as StockChessboard,
   ChessboardProvider as StockProvider,
   SparePiece as StockSparePiece,
@@ -37,7 +42,15 @@ export type BoardModule = {
   SparePiece: ComponentType<{ pieceType: string }>;
 };
 
-export const BUILD_IDS = ['stock', 'optimized', 'handlers', 'optimizedReviewed', 'handlersReviewed', 'fixed'] as const;
+export const BUILD_IDS = [
+  'stock',
+  'optimized',
+  'handlers',
+  'optimizedReviewed',
+  'handlersReviewed',
+  'simple',
+  'fixed',
+] as const;
 export type BuildId = (typeof BUILD_IDS)[number];
 
 export type Build = {
@@ -95,6 +108,13 @@ export const BUILDS: Record<BuildId, Build> = {
       ChessboardProvider: HandlersReviewedProvider,
       SparePiece: HandlersReviewedSparePiece,
     },
+  },
+  simple: {
+    alias: 'react-chessboard-simple',
+    label: 'One-PR alternative',
+    tag: 'simple, one PR',
+    commit: '1da6528',
+    module: { Chessboard: SimpleChessboard, ChessboardProvider: SimpleProvider, SparePiece: SimpleSparePiece },
   },
   fixed: {
     alias: 'react-chessboard-fixed',

@@ -5,7 +5,7 @@ import type { PositionDataType } from 'react-chessboard-stock';
 export const BOARD_SIZES = [8, 16] as const;
 export const SCENARIOS = ['S1', 'S2', 'S3', 'S4', 'S5'] as const;
 /** The builds the browser benchmark can compare: stock and both changes, before and after review. */
-export const VARIANTS = ['stock', 'optimized', 'handlers', 'optimizedReviewed', 'handlersReviewed'] as const;
+export const VARIANTS = ['stock', 'optimized', 'handlers', 'optimizedReviewed', 'handlersReviewed', 'simple'] as const;
 export const REPEATS = 3;
 
 export type BoardSize = (typeof BOARD_SIZES)[number];

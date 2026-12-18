@@ -35,7 +35,7 @@ describe('bug pages', () => {
 
   it('compares stock with fixed for bugs on main, and the builds around each regression', () => {
     expect(bugById('R1')?.builds).toEqual(['handlers', 'handlersReviewed']);
-    expect(bugById('R2')?.builds).toEqual(['optimized', 'optimizedReviewed', 'stock']);
+    expect(bugById('R2')?.builds).toEqual(['optimized', 'optimizedReviewed', 'simple', 'stock']);
     expect(BUGS.filter(({ id }) => id.startsWith('B')).every(({ builds }) => builds.join() === 'stock,fixed')).toBe(true);
   });
 });

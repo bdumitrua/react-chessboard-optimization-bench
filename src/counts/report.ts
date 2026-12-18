@@ -5,7 +5,7 @@ import type { CategorySummary } from './tally.ts';
 
 /** The builds the counts page compares, in table order. */
 export const COUNT_BUILDS: readonly BuildId[] = [
-  'stock', 'optimized', 'handlers', 'optimizedReviewed', 'handlersReviewed', 'fixed',
+  'stock', 'optimized', 'handlers', 'optimizedReviewed', 'handlersReviewed', 'simple', 'fixed',
 ];
 
 /** A drag permission check (P9, P13): how many checks ran, how many failed, and the first failure. */

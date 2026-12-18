@@ -30,6 +30,7 @@ const BUILD_DETAILS: Record<BenchVariant, string> = {
   handlers: 'Also stabilizes callbacks passed to the board and updates squareStyles only on squares whose styles changed. Before review.',
   optimizedReviewed: 'The split context change after review.',
   handlersReviewed: 'Both changes after review.',
+  simple: 'A smaller alternative to both changes in one branch: a structurally shared context, a store for handlers and drag permission, and squares that get their own data as props.',
 };
 
 const METRICS = [
