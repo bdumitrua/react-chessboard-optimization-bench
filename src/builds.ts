@@ -118,9 +118,9 @@ export const BUILDS: Record<BuildId, Build> = {
   },
   fixed: {
     alias: 'react-chessboard-fixed',
-    label: 'Fixed (local)',
-    tag: 'fixed (local)',
-    commit: 'ba1089f',
+    label: 'Fixed (local-min)',
+    tag: 'fixed (local-min)',
+    commit: '4807f41',
     module: { Chessboard: FixedChessboard, ChessboardProvider: FixedProvider, SparePiece: FixedSparePiece },
   },
 };

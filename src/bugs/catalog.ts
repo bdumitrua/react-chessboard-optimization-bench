@@ -88,7 +88,7 @@ export const BUGS: Bug[] = [
       stock: 'Arrow: "erased by a clock tick". Move: "the pawn jumped to e4 after" about 100 ms "of a 300 ms move".',
       fixed: 'Arrow: "still on the board". Move: "the pawn slid to e4 in" about 300 ms. The log shows onArrowsChange([]) only once, when 1. e4 is played.',
     },
-    fix: 'Branch fix/skip-unchanged-position (00fe5f8): the board keeps the previous position object when the new one has the same pieces, so nothing runs. In the fixed build.',
+    fix: 'Branch fix/skip-unchanged-position-min (86525ee): the position effect depends on the pieces only, the sorted squares with their piece types (for a FEN string, its piece placement), so a new object with the same pieces does not run it. In the fixed build.',
     code: [
       'src/ChessboardProvider.tsx, position effect: the dependency list [position], the clearArrowsOnPositionChange branch, and the waitingForAnimationPosition branch that sets the waiting position at once',
     ],
@@ -130,7 +130,7 @@ export const BUGS: Bug[] = [
       stock: 'Result: "The board crashed on its first animated move" with the SyntaxError about the selector.',
       fixed: 'Result: "No crash; the pawn slid: wP e2 → e4".',
     },
-    fix: 'Branch fix/square-lookup-by-id (061e4e0): the square is found with getElementById. In the fixed build.',
+    fix: 'Branch fix/square-lookup-by-id-min (dfef171): the square is found with getElementById. In the fixed build.',
     code: ['src/Piece.tsx, the animation effect: document.querySelector(`#${id}-square-${sourceSquare}`)'],
     builds: STOCK_AND_FIXED,
   },
@@ -170,7 +170,7 @@ export const BUGS: Bug[] = [
       stock: 'The log shows "Drawn: bP e5 → e7" before the pawn lands on e5, and the result line says the reply was undone.',
       fixed: 'The pawn moves to e5 once, and the result line says the reply was not undone.',
     },
-    fix: 'Branch fix/animation-timeout-cleanup (315c101), in the fixed build.',
+    fix: 'Branch fix/animation-timeout-cleanup-min (a00e6b1), in the fixed build.',
     code: [
       'src/ChessboardProvider.tsx, position effect: the manual-drop castling branch and the promotion branch call setTimeout and return without a cleanup',
     ],
@@ -216,7 +216,7 @@ export const BUGS: Bug[] = [
       stock: 'Single move: the result line reads "Slide: none, the pawn jumped". Castling: the result line says the knight was drawn on c3 during the animation.',
       fixed: 'Single move: the pawn slides from e7 to e5. Castling: the knight stays on b1 while the king and rook move.',
     },
-    fix: 'Branch fix/stale-manual-drop (a7d2e5b): a drop counts only if the next position shows it, that is, its piece has left the source square and a piece stands on the target square. In the fixed build.',
+    fix: 'Branch fix/stale-manual-drop-min (0fd1ccd): a drop counts only if the next position shows it, that is, its piece has left the source square for another square and a piece stands on the target square. In the fixed build.',
     code: [
       'src/ChessboardProvider.tsx, handleDragEnd: setManuallyDroppedPieceAndSquare after onPieceDrop returns true',
       'src/ChessboardProvider.tsx, position effect: the manual-drop branches read the mark without checking the new position',
@@ -262,7 +262,7 @@ export const BUGS: Bug[] = [
       stock: 'Drop: the result line says the bishop on d4 is drawn on f5. Animations: the result line says the e-pawn went back to e7.',
       fixed: 'Drop: the bishop stands on d4. Animations: only the knight moves.',
     },
-    fix: 'Branch fix/animation-timeout-cleanup, second commit c143557: both branches clear the moves and the waiting position. In the fixed build.',
+    fix: 'Branch fix/animation-timeout-cleanup-min, second commit 80659a6: both branches clear the moves and the waiting position. In the fixed build.',
     code: [
       'src/ChessboardProvider.tsx, position effect: the !showAnimations branch and the manual-drop branch return without setPositionDifferences({}) or setWaitingForAnimationPosition(null)',
       'src/Piece.tsx: the animation effect depends on [positionDifferences] only; src/Board.tsx renders a square\'s piece without a key',
@@ -303,7 +303,7 @@ export const BUGS: Bug[] = [
       stock: 'After the drop the log shows the king on g1 with the bishop still on b4, then "Position: bB b4 → c3, −wN c3" 3 s later. The result line says the opponent\'s move was undone.',
       fixed: 'The bishop stays on c3 while the rook moves to f1, and the result line says the move stayed.',
     },
-    fix: 'Branch fix/animation-timeout-cleanup, second commit c143557: the intermediate board starts from the position the running animation leads to. In the fixed build.',
+    fix: 'Branch fix/animation-timeout-cleanup-min, second commit 80659a6: the intermediate board starts from the position the running animation leads to. In the fixed build.',
     code: [
       'src/ChessboardProvider.tsx, position effect: the manual-drop castling branch copies currentPosition into intermediatePosition',
     ],
@@ -343,7 +343,7 @@ export const BUGS: Bug[] = [
       stock: 'The black pawn appears on e5 without moving; the result line reads "none, the pawn jumped".',
       fixed: 'The pawn slides from e7 to e5 over 2 s.',
     },
-    fix: 'Branch fix/manual-drop-without-animation (c3a2c57), in the fixed build.',
+    fix: 'Branch fix/manual-drop-without-animation-min (0b2c77f), in the fixed build.',
     code: [
       'src/ChessboardProvider.tsx: handleDragEnd sets manuallyDroppedPieceAndSquare; the position effect returns at !showAnimations before clearing it',
     ],
@@ -423,7 +423,7 @@ export const BUGS: Bug[] = [
       stock: 'The first click erases the arrow (onArrowsChange([])), then four more calls marked "nothing was removed".',
       fixed: 'The first click erases the arrow; no calls after it.',
     },
-    fix: 'Branch fix/clear-arrows-only-when-present (b657cbc), in the fixed build.',
+    fix: 'Branch fix/clear-arrows-only-when-present-min (d0f6b70), in the fixed build.',
     code: [
       'src/ChessboardProvider.tsx, clearArrows: setInternalArrows([]) without checking for arrows',
       'src/Square.tsx, onMouseDown: calls clearArrows on every left button press',
@@ -459,7 +459,7 @@ export const BUGS: Bug[] = [
       stock: 'The result line reads "First slide: wR a9 → a1" for the rook and "none" for the promotion.',
       fixed: 'The rook slides one square up ("wR a9 → a10"), and the pawn slides to c10 before it turns into a queen.',
     },
-    fix: 'Branch fix/multi-digit-ranks (707716e), in the fixed build.',
+    fix: 'Branch fix/multi-digit-ranks-min (599f350), in the fixed build.',
     code: [
       'src/Piece.tsx: Number(sourceSquare[1]) - Number(targetSquare[1]) in the slide offset',
       'src/utils.ts: pawnPromotesAtSquares reads pawnSquare[1] and promotionSquare[1]',

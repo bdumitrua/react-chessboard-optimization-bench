@@ -177,13 +177,13 @@ export const COUNT_SCENARIO_INFO: Record<CountScenario, ScenarioInfo> = {
     measures: 'Left clicks on twenty empty squares with the default clearArrowsOnClick and no arrows drawn.',
     why: 'Each left mousedown sets a new empty arrows array (bug B3), which re-renders the arrows layer and calls onArrowsChange.',
     lookFor: 'Every build up to handlers-reviewed: renders on every click. fixed: none.',
-    fixedIn: 'fixed (fix/clear-arrows-only-when-present, b657cbc).',
+    fixedIn: 'fixed (fix/clear-arrows-only-when-present-min, d0f6b70).',
   },
   P8: {
     measures: 'An object position with the start position, created again on every page render with the same content.',
     why: 'The position effect depends on the position by reference (bug B4), so each render runs it: it starts an empty slide, which costs extra board renders.',
     lookFor: 'Every build up to handlers-reviewed: more renders per update than in S2. fixed: the same as S2.',
-    fixedIn: 'fixed (fix/skip-unchanged-position, 00fe5f8).',
+    fixedIn: 'fixed (fix/skip-unchanged-position-min, 86525ee).',
   },
   P9: {
     measures: 'S1 with a canDragPiece made once (as with useCallback) that reads the side to move from a chess.js game in a ref. After each ply the run checks that exactly the side to move can drag. The Piece images column counts the piece SVGs drawn.',

@@ -12,7 +12,7 @@ Compare react-chessboard 5.12.4 with two successive performance changes from the
 | `react-chessboard-opt-reviewed` | Fork, PR #242 after three review rounds | [`e412fb1`](https://github.com/bdumitrua/react-chessboard/commit/e412fb1) | The split context change after review, branch `perf/split-context-memo` |
 | `react-chessboard-handlers-reviewed` | Fork, PR #243 after three review rounds | [`e12726c`](https://github.com/bdumitrua/react-chessboard/commit/e12726c) | Both changes after review, branch `perf/stable-callbacks-styles` (includes #242) |
 | `react-chessboard-simple` | Fork, branch `perf/board-renders-min` | [`93fbcbc`](https://github.com/bdumitrua/react-chessboard/commit/93fbcbc) | A smaller alternative to both changes in one branch, to compare with `handlers-reviewed`: the board context is structurally shared, squares and pieces read display options and a store for handlers and drag permission, and the board passes each square its own data as props |
-| `react-chessboard-fixed` | Fork, integration branch `local` | [`ba1089f`](https://github.com/bdumitrua/react-chessboard/commit/ba1089f) | PR #243 after review plus every fix branch: `fix/multi-digit-ranks`, `fix/animation-timeout-cleanup`, `fix/clear-arrows-only-when-present`, `fix/skip-unchanged-position`, `fix/manual-drop-without-animation`, `fix/stale-manual-drop`, `fix/square-lookup-by-id`, `fix/right-click-after-arrow` |
+| `react-chessboard-fixed` | Fork, integration branch `local-min` | [`4807f41`](https://github.com/bdumitrua/react-chessboard/commit/4807f41) | The one-PR alternative (`perf/board-renders-min`) plus the shorter copy of every fix branch: `fix/multi-digit-ranks-min`, `fix/animation-timeout-cleanup-min`, `fix/clear-arrows-only-when-present-min`, `fix/skip-unchanged-position-min`, `fix/manual-drop-without-animation-min`, `fix/stale-manual-drop-min`, `fix/square-lookup-by-id-min`, and `fix/right-click-after-arrow` |
 
 The pages read the build list from `src/builds.ts`, which holds each build's alias, label and commit.
 
@@ -76,16 +76,16 @@ The bugs index (`bugs/`) lists the bugs on `main` from the most to the least sev
 
 | Bug | Severity | Page | Boards | What is wrong |
 | --- | --- | --- | --- | --- |
-| B4 | high | `bugs/b4/` | stock, fixed | An app that builds the position object while rendering passes a new object with the same pieces on every render (here a clock ticking every 0.1 s). The board takes each one for a move: it erases the drawn arrows and cuts an animating move short. A FEN string does not have the problem. Fixed in `fix/skip-unchanged-position`. |
-| B11 | high | `bugs/b11/` | stock, fixed | A board id that is not a valid CSS name (a UUID that starts with a digit, or the colons of `useId()` in React 19.0) makes the slide's `querySelector` throw on the first animated move, which unmounts the app. Fixed in `fix/square-lookup-by-id`. |
-| B2 | medium | `bugs/b2/` | stock, fixed | The castling drop and promotion branches of the position effect start a timeout without a cleanup; an instant reply is undone by the old timeout, then shown again. Shown at normal speed and in slow motion. Fixed in `fix/animation-timeout-cleanup`. |
-| B9 | medium | `bugs/b9/` | stock, fixed | `onPieceDrop` returns true but the app does not apply the move: the next position is taken for that drop, so a single move shows without an animation and castling shows the refused piece on its target. Fixed in `fix/stale-manual-drop`. |
-| B10 | medium | `bugs/b10/` | stock, fixed | A position applied at once during an animation (a manual drop, or animations off) leaves the animation's state behind: a bishop dropped on the square a moving knight left is drawn on the knight's target, and a move already shown plays again. Fixed in `fix/animation-timeout-cleanup` (c143557). |
-| B8 | low | `bugs/b8/` | stock, fixed | Castling by drag while the opponent's move still animates builds the castling board from the position before that move, so the move looks undone (a captured piece reappears) until the castling ends. Fixed in `fix/animation-timeout-cleanup` (c143557). |
-| B5 | low | `bugs/b5/` | stock, fixed | After a drop with animations off, the manual-drop mark stays set, so the next move after turning animations on does not animate. Fixed in `fix/manual-drop-without-animation`. |
+| B4 | high | `bugs/b4/` | stock, fixed | An app that builds the position object while rendering passes a new object with the same pieces on every render (here a clock ticking every 0.1 s). The board takes each one for a move: it erases the drawn arrows and cuts an animating move short. A FEN string does not have the problem. Fixed in `fix/skip-unchanged-position-min`. |
+| B11 | high | `bugs/b11/` | stock, fixed | A board id that is not a valid CSS name (a UUID that starts with a digit, or the colons of `useId()` in React 19.0) makes the slide's `querySelector` throw on the first animated move, which unmounts the app. Fixed in `fix/square-lookup-by-id-min`. |
+| B2 | medium | `bugs/b2/` | stock, fixed | The castling drop and promotion branches of the position effect start a timeout without a cleanup; an instant reply is undone by the old timeout, then shown again. Shown at normal speed and in slow motion. Fixed in `fix/animation-timeout-cleanup-min`. |
+| B9 | medium | `bugs/b9/` | stock, fixed | `onPieceDrop` returns true but the app does not apply the move: the next position is taken for that drop, so a single move shows without an animation and castling shows the refused piece on its target. Fixed in `fix/stale-manual-drop-min`. |
+| B10 | medium | `bugs/b10/` | stock, fixed | A position applied at once during an animation (a manual drop, or animations off) leaves the animation's state behind: a bishop dropped on the square a moving knight left is drawn on the knight's target, and a move already shown plays again. Fixed in `fix/animation-timeout-cleanup-min` (80659a6). |
+| B8 | low | `bugs/b8/` | stock, fixed | Castling by drag while the opponent's move still animates builds the castling board from the position before that move, so the move looks undone (a captured piece reappears) until the castling ends. Fixed in `fix/animation-timeout-cleanup-min` (80659a6). |
+| B5 | low | `bugs/b5/` | stock, fixed | After a drop with animations off, the manual-drop mark stays set, so the next move after turning animations on does not animate. Fixed in `fix/manual-drop-without-animation-min`. |
 | B12 | low | `bugs/b12/` | stock, fixed | On macOS and Linux the right-click event comes when the button is pressed, so the mark left by an arrow on its end square stays set and swallows the next right-click there. Fixed in `fix/right-click-after-arrow`. |
-| B3 | low | `bugs/b3/` | stock, fixed | `onArrowsChange` fires with `[]` on every left mousedown, even with no arrows. A click still clears drawn arrows on both boards. Fixed in `fix/clear-arrows-only-when-present`. |
-| B1 | low | `bugs/b1/` | stock, fixed | On boards with more than 9 ranks, animations and promotion detection read one character of the rank: a9 to a10 slides toward a1, and a promotion onto rank 10 is not detected. Fixed in `fix/multi-digit-ranks`. |
+| B3 | low | `bugs/b3/` | stock, fixed | `onArrowsChange` fires with `[]` on every left mousedown, even with no arrows. A click still clears drawn arrows on both boards. Fixed in `fix/clear-arrows-only-when-present-min`. |
+| B1 | low | `bugs/b1/` | stock, fixed | On boards with more than 9 ranks, animations and promotion detection read one character of the rank: a9 to a10 slides toward a1, and a promotion onto rank 10 is not detected. Fixed in `fix/multi-digit-ranks-min`. |
 | R1 | | `bugs/r1/` | handlers, handlers-reviewed | Our regression, not on `main`: a stable turn-based `canDragPiece` keeps its first answers, so after White moves Black cannot drag. |
 | R2 | | `bugs/r2/` | opt, opt-reviewed, simple, stock | Our regression, not on `main`: with `dragActivationDistance: 0`, a touch on a piece also fires `onSquareClick` in `opt` and `handlers`. Fixed in 302a271 for touch events alone and in e412fb1 for `pointerdown` before `touchstart`, the order browsers use. Confirmed on an Android phone. |
 
@@ -143,7 +143,7 @@ scripts/pack-fork.sh 37e6c0c react-chessboard-handlers
 scripts/pack-fork.sh e412fb1 react-chessboard-opt-reviewed
 scripts/pack-fork.sh e12726c react-chessboard-handlers-reviewed
 scripts/pack-fork.sh 93fbcbc react-chessboard-simple
-scripts/pack-fork.sh ba1089f react-chessboard-fixed
+scripts/pack-fork.sh 4807f41 react-chessboard-fixed
 ```
 
 After regenerating archives, refresh the installed copies and lockfile entries before building again, and put the commits in the Builds table above and in `src/builds.ts`.
