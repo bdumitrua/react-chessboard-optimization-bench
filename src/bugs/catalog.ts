@@ -1,7 +1,7 @@
 import type { BuildId } from '../builds.ts';
 
 /** Bugs on main from the most to the least severe, then our own regressions. */
-export const BUG_IDS = ['B4', 'B11', 'B2', 'B9', 'B10', 'B8', 'B5', 'B12', 'B3', 'B1', 'R1', 'R2'] as const;
+export const BUG_IDS = ['B4', 'B11', 'B2', 'B9', 'B10', 'B1', 'B3', 'B8', 'B5', 'B12', 'R1', 'R2'] as const;
 export type BugId = (typeof BUG_IDS)[number];
 
 export type SeverityLevel = 'high' | 'medium' | 'low';
@@ -270,6 +270,84 @@ export const BUGS: Bug[] = [
     builds: STOCK_AND_FIXED,
   },
   {
+    id: 'B1',
+    slug: 'b1',
+    title: 'Moves past row 9 slide the wrong way',
+    severity: {
+      level: 'medium',
+      why: 'Only boards with more than 9 rows, as some chess variants use; on those, moves and promotions look broken.',
+    },
+    summary:
+      'On boards with more than 9 rows, a piece moving to row 10 or beyond slides the wrong way, and a pawn promoting there does not slide at all.',
+    tryIt: ['Press Move the rook a9 → a10 under each board.', 'Then press Promote the pawn c9 → c10.'],
+    see: {
+      stock: 'The rook slides down toward a1, then jumps up to a10. The pawn stands still, then turns into a queen.',
+      fixed: 'The rook slides one square up. The pawn slides to c10, then turns into a queen.',
+    },
+    status: 'Confirmed in a browser.',
+    problem:
+      'On boards with more than 9 ranks, a move to or from rank 10 or higher slides toward the wrong square: a rook moving from a9 to a10 slides eight squares down, then jumps to a10. A pawn promoting on rank 10 is not recognized as a promotion: it does not slide, and the queen appears only when the move time has passed.',
+    cause:
+      'Piece.tsx computes the slide offset from Number(sourceSquare[1]) - Number(targetSquare[1]), one character of each rank, so a10 counts as rank 1. pawnPromotesAtSquares in utils.ts reads the rank the same way.',
+    steps: [
+      'Press Move the rook a9 → a10 under the stock board. The page sets a position with the rook on a10; moves take 1.5 s.',
+      'Watch the rook: it slides down toward a1, then jumps to a10.',
+      'Press Promote the pawn c9 → c10. Nothing moves for 1.5 s, then the pawn turns into a queen on c10 without a slide.',
+    ],
+    lookFor: {
+      stock: 'The result line reads "First slide: wR a9 → a1" for the rook and "none" for the promotion.',
+      fixed: 'The rook slides one square up ("wR a9 → a10"), and the pawn slides to c10 before it turns into a queen.',
+    },
+    fix: 'Branch fix/multi-digit-ranks-min (599f350), in the fixed build.',
+    code: [
+      'src/Piece.tsx: Number(sourceSquare[1]) - Number(targetSquare[1]) in the slide offset',
+      'src/utils.ts: pawnPromotesAtSquares reads pawnSquare[1] and promotionSquare[1]',
+    ],
+    builds: STOCK_AND_FIXED,
+  },
+  {
+    id: 'B3',
+    slug: 'b3',
+    title: 'Every click reports that the arrows were removed, even with no arrows',
+    severity: {
+      level: 'low',
+      why: 'Nothing visible goes wrong, but every click redraws all squares and pieces, and an app that keeps the arrows in its state redraws itself, or saves an empty list.',
+    },
+    summary:
+      'A left click on the board removes the drawn arrows and tells the app, and that is right. But the board also tells the app "all arrows removed" on every later click, when there is nothing to remove. Each time the board redraws all its squares and pieces, and an app that keeps the arrows in its state redraws itself, or saves an empty list.',
+    tryIt: [
+      'Press Run on both boards: it draws an arrow, then clicks five empty squares.',
+      'Or by hand: draw an arrow with the right mouse button, then left-click a few empty squares.',
+    ],
+    pageRuns: BOTH_BOARDS,
+    see: {
+      stock: 'The first click erases the arrow. Each of the four later clicks reports again that arrows were removed.',
+      fixed: 'The first click erases the arrow, the same as on stock. The later clicks report nothing.',
+    },
+    status: 'Confirmed in a browser.',
+    problem:
+      'Every left click on a square calls onArrowsChange with an empty list, even when no arrows are drawn. Clearing the arrows on a click is intended (clearArrowsOnClick), and the fixed board still does it; it only stops reporting a change when nothing changed. The empty list also redraws the whole board: with the start position, 64 squares and 32 pieces on every click, almost as much script work as a move with animations off. An app that puts the reported list in its state redraws the board a second time.',
+    cause:
+      'Square.tsx calls clearArrows on every left mousedown, and clearArrows in ChessboardProvider.tsx sets a new empty array without checking for arrows. The new array changes the board context, which every square and piece reads, so all of them render again, and it runs the effect that calls onArrowsChange.',
+    steps: [
+      'Press Draw arrow e2 → e4 under the stock board, or draw it with the right mouse button.',
+      'Press Click 5 empty squares, or click them with a mouse. A tap on a phone sends no mousedown to the board, so on a phone use the button.',
+      'Read the two result lines and the log.',
+      'To see the redraws, run P7 on the Render counts page and compare the squares and pieces of stock and fixed.',
+    ],
+    scripted: 'Draw arrow e2 → e4 draws with the right button. Click 5 empty squares clicks a4 to e4. Run both does both. Reset clears the count.',
+    lookFor: {
+      stock: 'The first click erases the arrow (onArrowsChange([])), then four more calls marked "nothing was removed".',
+      fixed: 'The first click erases the arrow; no calls after it.',
+    },
+    fix: 'Branch fix/clear-arrows-only-when-present-min (d0f6b70), in the fixed build.',
+    code: [
+      'src/ChessboardProvider.tsx, clearArrows: setInternalArrows([]) without checking for arrows',
+      'src/Square.tsx, onMouseDown: calls clearArrows on every left button press',
+    ],
+    builds: STOCK_AND_FIXED,
+  },
+  {
     id: 'B8',
     slug: 'b8',
     title: 'Castling during the opponent\'s move undoes that move for a moment',
@@ -387,83 +465,6 @@ export const BUGS: Bug[] = [
     },
     fix: 'Branch fix/right-click-after-arrow (65f842b): every mousedown on a square clears the mark. In the fixed build.',
     code: ['src/Square.tsx: isDrawingArrow, set in onMouseUp when an arrow ends and cleared only in onContextMenu'],
-    builds: STOCK_AND_FIXED,
-  },
-  {
-    id: 'B3',
-    slug: 'b3',
-    title: 'Every click reports that the arrows were removed, even with no arrows',
-    severity: {
-      level: 'low',
-      why: 'Nothing visible goes wrong; an app that keeps the arrows in its state redraws itself, or saves an empty list, on every click.',
-    },
-    summary:
-      'A left click on the board removes the drawn arrows and tells the app, and that is right. But the board also tells the app "all arrows removed" on every later click, when there is nothing to remove. An app that keeps the arrows in its state redraws itself, or saves an empty list, on every click.',
-    tryIt: [
-      'Press Run on both boards: it draws an arrow, then clicks five empty squares.',
-      'Or by hand: draw an arrow with the right mouse button, then left-click a few empty squares.',
-    ],
-    pageRuns: BOTH_BOARDS,
-    see: {
-      stock: 'The first click erases the arrow. Each of the four later clicks reports again that arrows were removed.',
-      fixed: 'The first click erases the arrow, the same as on stock. The later clicks report nothing.',
-    },
-    status: 'Confirmed in a browser.',
-    problem:
-      'Every left click on a square calls onArrowsChange with an empty list, even when no arrows are drawn. Clearing the arrows on a click is intended (clearArrowsOnClick), and the fixed board still does it; it only stops reporting a change when nothing changed.',
-    cause:
-      'Square.tsx calls clearArrows on every left mousedown, and clearArrows in ChessboardProvider.tsx sets a new empty array without checking for arrows. The new array runs the effect that calls onArrowsChange.',
-    steps: [
-      'Press Draw arrow e2 → e4 under the stock board, or draw it with the right mouse button.',
-      'Press Click 5 empty squares, or click them with a mouse. A tap on a phone sends no mousedown to the board, so on a phone use the button.',
-      'Read the two result lines and the log.',
-    ],
-    scripted: 'Draw arrow e2 → e4 draws with the right button. Click 5 empty squares clicks a4 to e4. Run both does both. Reset clears the count.',
-    lookFor: {
-      stock: 'The first click erases the arrow (onArrowsChange([])), then four more calls marked "nothing was removed".',
-      fixed: 'The first click erases the arrow; no calls after it.',
-    },
-    fix: 'Branch fix/clear-arrows-only-when-present-min (d0f6b70), in the fixed build.',
-    code: [
-      'src/ChessboardProvider.tsx, clearArrows: setInternalArrows([]) without checking for arrows',
-      'src/Square.tsx, onMouseDown: calls clearArrows on every left button press',
-    ],
-    builds: STOCK_AND_FIXED,
-  },
-  {
-    id: 'B1',
-    slug: 'b1',
-    title: 'Moves past row 9 slide the wrong way',
-    severity: {
-      level: 'low',
-      why: 'Only boards with more than 9 rows, as some chess variants use; on those, moves and promotions look broken.',
-    },
-    summary:
-      'On boards with more than 9 rows, a piece moving to row 10 or beyond slides the wrong way, and a pawn promoting there does not slide at all.',
-    tryIt: ['Press Move the rook a9 → a10 under each board.', 'Then press Promote the pawn c9 → c10.'],
-    see: {
-      stock: 'The rook slides down toward a1, then jumps up to a10. The pawn stands still, then turns into a queen.',
-      fixed: 'The rook slides one square up. The pawn slides to c10, then turns into a queen.',
-    },
-    status: 'Confirmed in a browser.',
-    problem:
-      'On boards with more than 9 ranks, a move to or from rank 10 or higher slides toward the wrong square: a rook moving from a9 to a10 slides eight squares down, then jumps to a10. A pawn promoting on rank 10 is not recognized as a promotion: it does not slide, and the queen appears only when the move time has passed.',
-    cause:
-      'Piece.tsx computes the slide offset from Number(sourceSquare[1]) - Number(targetSquare[1]), one character of each rank, so a10 counts as rank 1. pawnPromotesAtSquares in utils.ts reads the rank the same way.',
-    steps: [
-      'Press Move the rook a9 → a10 under the stock board. The page sets a position with the rook on a10; moves take 1.5 s.',
-      'Watch the rook: it slides down toward a1, then jumps to a10.',
-      'Press Promote the pawn c9 → c10. Nothing moves for 1.5 s, then the pawn turns into a queen on c10 without a slide.',
-    ],
-    lookFor: {
-      stock: 'The result line reads "First slide: wR a9 → a1" for the rook and "none" for the promotion.',
-      fixed: 'The rook slides one square up ("wR a9 → a10"), and the pawn slides to c10 before it turns into a queen.',
-    },
-    fix: 'Branch fix/multi-digit-ranks-min (599f350), in the fixed build.',
-    code: [
-      'src/Piece.tsx: Number(sourceSquare[1]) - Number(targetSquare[1]) in the slide offset',
-      'src/utils.ts: pawnPromotesAtSquares reads pawnSquare[1] and promotionSquare[1]',
-    ],
     builds: STOCK_AND_FIXED,
   },
   {
