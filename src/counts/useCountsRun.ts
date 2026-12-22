@@ -26,7 +26,8 @@ export type CountRunBoard = Pick<ChessboardOptions, 'canDragPiece' | 'onPieceDro
 };
 type RunState = 'idle' | 'running' | 'stopping' | 'stopped' | 'done';
 
-const DEFAULT_BUILDS: readonly BuildId[] = ['stock', 'optimized', 'handlers', 'optimizedReviewed', 'handlersReviewed', 'simple'];
+/** The builds ticked when the page opens: the library and the final version, the last one in the list. */
+const DEFAULT_BUILDS: readonly BuildId[] = ['stock', 'fixed'];
 
 function isCountScope(fiber: FiberLike): boolean {
   return fiber.type === CountScope;

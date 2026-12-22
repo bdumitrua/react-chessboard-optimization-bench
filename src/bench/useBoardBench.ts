@@ -14,7 +14,7 @@ import {
   type BenchTrial,
   type BenchVariant,
   type BoardSize,
-  defaultVariants,
+  DEFAULT_VARIANTS,
   dragPositionFor,
   framesFor,
   mergeRow,
@@ -39,8 +39,8 @@ export function useBoardBench() {
   const [size, setSize] = useState<BoardSize>(8);
   const [selected, setSelected] = useState<readonly BenchScenario[]>(SCENARIOS);
   const [builds, setBuilds] = useState<Record<BoardSize, readonly BenchVariant[]>>({
-    8: defaultVariants(8),
-    16: defaultVariants(16),
+    8: DEFAULT_VARIANTS,
+    16: DEFAULT_VARIANTS,
   });
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'error'>('idle');
   const isRunning = runState === 'running' || runState === 'stopping';
@@ -119,7 +119,6 @@ export function useBoardBench() {
       selected,
       (trial) => measure(trial, size, controller.signal),
       (row) => setResults((current) => ({ ...current, [size]: mergeRow(current[size], row) })),
-      size,
       builds[size],
     );
     stopRequest.current = null;
