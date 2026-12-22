@@ -99,13 +99,8 @@ export function framesFor(scenario: Exclude<BenchScenario, 'S5'>, size: BoardSiz
 
 export type BenchResults = Record<BoardSize, BenchRow[]>;
 
-/**
- * The builds a run compares unless the page picks others: all five on 8×8; on 16×16, stock and the full optimization
- * before and after review, to show how the cost scales with the number of squares.
- */
-export function defaultVariants(size: BoardSize): readonly BenchVariant[] {
-  return size === 16 ? ['stock', 'handlers', 'handlersReviewed'] : VARIANTS;
-}
+/** The builds ticked when the page opens, on both board sizes: the library and the final version. */
+export const DEFAULT_VARIANTS: readonly BenchVariant[] = ['stock', 'simple'];
 
 function rowOrder({ scenario, variant }: BenchRow): number {
   return SCENARIOS.indexOf(scenario) * VARIANTS.length + VARIANTS.indexOf(variant);
@@ -138,8 +133,7 @@ export async function runBenchmark(
   scenarios: readonly BenchScenario[],
   measure: (trial: BenchTrial) => Promise<BenchSample>,
   onRow: (row: BenchRow) => void,
-  size: BoardSize = 8,
-  variants: readonly BenchVariant[] = defaultVariants(size),
+  variants: readonly BenchVariant[],
 ): Promise<string | null> {
   for (const scenario of scenarios) {
     const samples = new Map<BenchVariant, BenchSample[]>(variants.map((variant) => [variant, []]));

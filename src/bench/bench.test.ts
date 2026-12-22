@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   DRAG_PATH,
+  DEFAULT_VARIANTS,
   DRAG_REPEATS,
   VARIANTS,
-  defaultVariants,
   dragPositionFor,
   framesFor,
   mergeRow,
@@ -30,13 +30,13 @@ const REFERENCE_MOVES = [
 ];
 
 describe('board benchmark', () => {
-  it('runs stock and the full optimization before and after review on 16x16 by default, rotating the start', async () => {
+  it('rotates the starting build on each repeat', async () => {
     const variants: string[] = [];
     const rows: string[] = [];
     const error = await runBenchmark(['S5'], async ({ variant }) => {
       variants.push(variant);
       return { workTimes: [1], frameTimes: [16], longFrames: null };
-    }, ({ variant }) => rows.push(variant), 16);
+    }, ({ variant }) => rows.push(variant), ['stock', 'handlers', 'handlersReviewed']);
 
     expect(error).toBeNull();
     expect(variants).toEqual([
@@ -47,13 +47,14 @@ describe('board benchmark', () => {
     expect(rows).toEqual(['stock', 'handlers', 'handlersReviewed']);
   });
 
-  it('runs all five builds on 8x8 by default and only the chosen builds, in the given order, otherwise', async () => {
-    expect(defaultVariants(8)).toEqual(VARIANTS);
+  it('ticks stock and the final version by default and runs only the chosen builds, in the given order', async () => {
+    expect(DEFAULT_VARIANTS).toEqual(['stock', 'simple']);
+    expect(DEFAULT_VARIANTS.at(-1)).toBe(VARIANTS.at(-1));
     const chosen: string[] = [];
     const error = await runBenchmark(['S2'], async ({ variant }) => {
       chosen.push(variant);
       return { workTimes: [1], frameTimes: [16], longFrames: null };
-    }, () => {}, 8, ['handlersReviewed', 'stock']);
+    }, () => {}, ['handlersReviewed', 'stock']);
 
     expect(error).toBeNull();
     expect(chosen).toEqual(['handlersReviewed', 'stock', 'stock', 'handlersReviewed', 'handlersReviewed', 'stock']);
@@ -127,7 +128,6 @@ describe('board benchmark', () => {
         };
       },
       (row) => rows.push(row),
-      8,
       THREE_BUILDS,
     );
 
@@ -249,7 +249,6 @@ describe('board benchmark', () => {
         return { workTimes: [1], frameTimes: [16], longFrames: null };
       },
       (row) => rows.push(row),
-      8,
       THREE_BUILDS,
     );
 
