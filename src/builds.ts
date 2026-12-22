@@ -111,7 +111,7 @@ export const BUILDS: Record<BuildId, Build> = {
   },
   simple: {
     alias: 'react-chessboard-simple',
-    label: 'One-PR alternative',
+    label: 'Optimization only (perf-min)',
     tag: 'simple, one PR',
     commit: '968e386',
     module: { Chessboard: SimpleChessboard, ChessboardProvider: SimpleProvider, SparePiece: SimpleSparePiece },
