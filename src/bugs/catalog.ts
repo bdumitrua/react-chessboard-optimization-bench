@@ -1,7 +1,7 @@
 import type { BuildId } from '../builds.ts';
 
 /** Bugs on main from the most to the least severe, then our own regressions. */
-export const BUG_IDS = ['B4', 'B11', 'B2', 'B9', 'B10', 'B1', 'B8', 'B5', 'B12', 'B3', 'R1', 'R2'] as const;
+export const BUG_IDS = ['B4', 'B11', 'B2', 'B9', 'B10', 'B1', 'B3', 'B8', 'B5', 'B12', 'R1', 'R2'] as const;
 export type BugId = (typeof BUG_IDS)[number];
 
 export type SeverityLevel = 'high' | 'medium' | 'low';
@@ -306,6 +306,48 @@ export const BUGS: Bug[] = [
     builds: STOCK_AND_FIXED,
   },
   {
+    id: 'B3',
+    slug: 'b3',
+    title: 'Every click reports that the arrows were removed, even with no arrows',
+    severity: {
+      level: 'low',
+      why: 'Nothing visible goes wrong, but every click redraws all squares and pieces, and an app that keeps the arrows in its state redraws itself, or saves an empty list.',
+    },
+    summary:
+      'A left click on the board removes the drawn arrows and tells the app, and that is right. But the board also tells the app "all arrows removed" on every later click, when there is nothing to remove. Each time the board redraws all its squares and pieces, and an app that keeps the arrows in its state redraws itself, or saves an empty list.',
+    tryIt: [
+      'Press Run on both boards: it draws an arrow, then clicks five empty squares.',
+      'Or by hand: draw an arrow with the right mouse button, then left-click a few empty squares.',
+    ],
+    pageRuns: BOTH_BOARDS,
+    see: {
+      stock: 'The first click erases the arrow. Each of the four later clicks reports again that arrows were removed.',
+      fixed: 'The first click erases the arrow, the same as on stock. The later clicks report nothing.',
+    },
+    status: 'Confirmed in a browser.',
+    problem:
+      'Every left click on a square calls onArrowsChange with an empty list, even when no arrows are drawn. Clearing the arrows on a click is intended (clearArrowsOnClick), and the fixed board still does it; it only stops reporting a change when nothing changed. The empty list also redraws the whole board: with the start position, 64 squares and 32 pieces on every click, almost as much script work as a move with animations off. An app that puts the reported list in its state redraws the board a second time.',
+    cause:
+      'Square.tsx calls clearArrows on every left mousedown, and clearArrows in ChessboardProvider.tsx sets a new empty array without checking for arrows. The new array changes the board context, which every square and piece reads, so all of them render again, and it runs the effect that calls onArrowsChange.',
+    steps: [
+      'Press Draw arrow e2 → e4 under the stock board, or draw it with the right mouse button.',
+      'Press Click 5 empty squares, or click them with a mouse. A tap on a phone sends no mousedown to the board, so on a phone use the button.',
+      'Read the two result lines and the log.',
+      'To see the redraws, run P7 on the Render counts page and compare the squares and pieces of stock and fixed.',
+    ],
+    scripted: 'Draw arrow e2 → e4 draws with the right button. Click 5 empty squares clicks a4 to e4. Run both does both. Reset clears the count.',
+    lookFor: {
+      stock: 'The first click erases the arrow (onArrowsChange([])), then four more calls marked "nothing was removed".',
+      fixed: 'The first click erases the arrow; no calls after it.',
+    },
+    fix: 'Branch fix/clear-arrows-only-when-present-min (d0f6b70), in the fixed build.',
+    code: [
+      'src/ChessboardProvider.tsx, clearArrows: setInternalArrows([]) without checking for arrows',
+      'src/Square.tsx, onMouseDown: calls clearArrows on every left button press',
+    ],
+    builds: STOCK_AND_FIXED,
+  },
+  {
     id: 'B8',
     slug: 'b8',
     title: 'Castling during the opponent\'s move undoes that move for a moment',
@@ -423,47 +465,6 @@ export const BUGS: Bug[] = [
     },
     fix: 'Branch fix/right-click-after-arrow (65f842b): every mousedown on a square clears the mark. In the fixed build.',
     code: ['src/Square.tsx: isDrawingArrow, set in onMouseUp when an arrow ends and cleared only in onContextMenu'],
-    builds: STOCK_AND_FIXED,
-  },
-  {
-    id: 'B3',
-    slug: 'b3',
-    title: 'Every click reports that the arrows were removed, even with no arrows',
-    severity: {
-      level: 'low',
-      why: 'Nothing visible goes wrong; an app that keeps the arrows in its state redraws itself, or saves an empty list, on every click.',
-    },
-    summary:
-      'A left click on the board removes the drawn arrows and tells the app, and that is right. But the board also tells the app "all arrows removed" on every later click, when there is nothing to remove. An app that keeps the arrows in its state redraws itself, or saves an empty list, on every click.',
-    tryIt: [
-      'Press Run on both boards: it draws an arrow, then clicks five empty squares.',
-      'Or by hand: draw an arrow with the right mouse button, then left-click a few empty squares.',
-    ],
-    pageRuns: BOTH_BOARDS,
-    see: {
-      stock: 'The first click erases the arrow. Each of the four later clicks reports again that arrows were removed.',
-      fixed: 'The first click erases the arrow, the same as on stock. The later clicks report nothing.',
-    },
-    status: 'Confirmed in a browser.',
-    problem:
-      'Every left click on a square calls onArrowsChange with an empty list, even when no arrows are drawn. Clearing the arrows on a click is intended (clearArrowsOnClick), and the fixed board still does it; it only stops reporting a change when nothing changed.',
-    cause:
-      'Square.tsx calls clearArrows on every left mousedown, and clearArrows in ChessboardProvider.tsx sets a new empty array without checking for arrows. The new array runs the effect that calls onArrowsChange.',
-    steps: [
-      'Press Draw arrow e2 → e4 under the stock board, or draw it with the right mouse button.',
-      'Press Click 5 empty squares, or click them with a mouse. A tap on a phone sends no mousedown to the board, so on a phone use the button.',
-      'Read the two result lines and the log.',
-    ],
-    scripted: 'Draw arrow e2 → e4 draws with the right button. Click 5 empty squares clicks a4 to e4. Run both does both. Reset clears the count.',
-    lookFor: {
-      stock: 'The first click erases the arrow (onArrowsChange([])), then four more calls marked "nothing was removed".',
-      fixed: 'The first click erases the arrow; no calls after it.',
-    },
-    fix: 'Branch fix/clear-arrows-only-when-present-min (d0f6b70), in the fixed build.',
-    code: [
-      'src/ChessboardProvider.tsx, clearArrows: setInternalArrows([]) without checking for arrows',
-      'src/Square.tsx, onMouseDown: calls clearArrows on every left button press',
-    ],
     builds: STOCK_AND_FIXED,
   },
   {

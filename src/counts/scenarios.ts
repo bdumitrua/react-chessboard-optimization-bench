@@ -175,8 +175,8 @@ export const COUNT_SCENARIO_INFO: Record<CountScenario, ScenarioInfo> = {
   },
   P7: {
     measures: 'Left clicks on twenty empty squares with the default clearArrowsOnClick and no arrows drawn.',
-    why: 'Each left mousedown sets a new empty arrows array (bug B3), which re-renders the arrows layer and calls onArrowsChange.',
-    lookFor: 'Every build up to handlers-reviewed: renders on every click. fixed: none.',
+    why: 'Each left mousedown sets a new empty arrows array (bug B3), which calls onArrowsChange and renders the board again: on stock every square and piece, in later builds fewer components.',
+    lookFor: 'Stock: 64 squares and 32 pieces on every click. Every later build but fixed: fewer renders, still on every click. fixed: none.',
     fixedIn: 'fixed (fix/clear-arrows-only-when-present-min, d0f6b70).',
   },
   P8: {
