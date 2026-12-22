@@ -491,7 +491,7 @@ export const BUGS: Bug[] = [
       handlers: 'After 1. e4 the result line counts 31 pieces with the wrong drag permission: all but the pawn on e4, which is drawn anew and asks canDragPiece when it appears.',
       handlersReviewed: 'Only Black can drag after 1. e4, only White after 1... e5.',
     },
-    fix: 'Branch perf/stable-callbacks-styles: b5cc295 asks canDragPiece after every board render, in handlers-reviewed. opt had the same problem (counts P9), fixed in 5415da9 and 302a271 on perf/split-context-memo.',
+    fix: 'Branch perf/stable-callbacks-styles-reviewed: b5cc295 asks canDragPiece after every board render, in handlers-reviewed. opt had the same problem (counts P9), fixed in 5415da9 and 302a271 on perf/split-context-memo-reviewed.',
     code: ['Fork 37e6c0c, src/ChessboardProvider.tsx: useCanDragPiece and the canDragPiece store'],
     builds: ['handlers', 'handlersReviewed'],
   },
@@ -532,7 +532,7 @@ export const BUGS: Bug[] = [
       simple: 'The same as stock: the one-PR alternative keeps main\'s tap detection. Not yet tried on a phone.',
       stock: 'Every tap on e2 is only a drag: onPieceDrag and onPieceDrop, no onSquareClick. onPieceClick never fires for a touch on any board: the square\'s touchend calls preventDefault, which cancels the click.',
     },
-    fix: 'Branch perf/split-context-memo: e412fb1 (pointerdown capture for a primary touch or pen pointer, so a stylus and a second finger are covered too), on top of 302a271 (touchstart capture). In opt-reviewed and every later build.',
+    fix: 'Branch perf/split-context-memo-reviewed: e412fb1 (pointerdown capture for a primary touch or pen pointer, so a stylus and a second finger are covered too), on top of 302a271 (touchstart capture). In opt-reviewed and every later build.',
     code: [
       'Fork 0826b8c, src/Square.tsx: onTouchStart records dragStarts; onTouchEnd compares it',
       'Fork e412fb1, src/Square.tsx: onPointerDownCapture and onTouchStartCapture',

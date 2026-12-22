@@ -141,7 +141,7 @@ export const COUNT_SCENARIO_INFO: Record<CountScenario, ScenarioInfo> = {
     measures: 'S1 with squareRenderer set to one module-level function.',
     why: 'Each FEN parse makes new piece objects. opt passed them to the squares for the renderer, so squares whose piece stayed rendered again (maintainer point M1). 5415da9 builds the piece object from the square\'s own piece type.',
     lookFor: 'Stock: every square. opt and handlers: every occupied square on each move. opt-reviewed and later: only squares whose piece changed.',
-    fixedIn: 'opt-reviewed (5415da9, branch perf/split-context-memo).',
+    fixedIn: 'opt-reviewed (5415da9, branch perf/split-context-memo-reviewed).',
   },
   P2: {
     measures: 'A new squareRenderer function on every page render, as in the library\'s SquareRenderer story.',
@@ -153,25 +153,25 @@ export const COUNT_SCENARIO_INFO: Record<CountScenario, ScenarioInfo> = {
     measures: 'S1 with three controlled arrows from a module-level array and a row of six white spare pieces under the board, inside the same ChessboardProvider.',
     why: 'Stock and opt keep the arrows and the dragged piece in the context that changes with every move, so the arrows layer and the spare pieces render on each move (maintainer point M3). 5415da9 splits that context and memoizes the arrows layer.',
     lookFor: 'Stock, opt and handlers: the arrows layer and the spare pieces on every move. opt-reviewed and later: neither.',
-    fixedIn: 'opt-reviewed (5415da9, branch perf/split-context-memo).',
+    fixedIn: 'opt-reviewed (5415da9, branch perf/split-context-memo-reviewed).',
   },
   P4: {
     measures: 'A new arrows array and a new arrowOptions object on every page render, as in the library\'s AnalysisBoard story.',
     why: 'In opt the arrows option is part of the settings context that every square reads, so a new array re-renders every square. 5415da9 moves arrows and arrowOptions to their own context, read only by the arrows layer.',
     lookFor: 'Stock and opt: every square on each update. opt-reviewed and later: the arrows layer only.',
-    fixedIn: 'opt-reviewed (5415da9, branch perf/split-context-memo).',
+    fixedIn: 'opt-reviewed (5415da9, branch perf/split-context-memo-reviewed).',
   },
   P5: {
     measures: 'New boardStyle, squareStyle, lightSquareStyle, darkSquareStyle and notation style objects on every page render, as in the library\'s 3DBoard story.',
     why: 'Every square reads these styles from the settings context, so new objects re-render every square. b5cc295 keeps the previous object when a new style has the same keys and values.',
     lookFor: 'Stock, opt, handlers and opt-reviewed: every square on each update. handlers-reviewed: no squares.',
-    fixedIn: 'handlers-reviewed (b5cc295, branch perf/stable-callbacks-styles).',
+    fixedIn: 'handlers-reviewed (b5cc295, branch perf/stable-callbacks-styles-reviewed).',
   },
   P6: {
     measures: 'A right-button drag from a1 to a8. On each square the pointer sends mouseover from the piece and the rank number before the square itself, and each bubbles to the square\'s handler.',
     why: 'Each mouseover sets the arrow\'s end square as a new object, even when it is the same square, so the board renders for every event. 5415da9 keeps the state when the square is the same.',
     lookFor: 'Stock and opt: renders for every mouseover. opt-reviewed and later: renders once per square crossed.',
-    fixedIn: 'opt-reviewed (5415da9, branch perf/split-context-memo).',
+    fixedIn: 'opt-reviewed (5415da9, branch perf/split-context-memo-reviewed).',
   },
   P7: {
     measures: 'Left clicks on twenty empty squares with the default clearArrowsOnClick and no arrows drawn.',
@@ -207,7 +207,7 @@ export const COUNT_SCENARIO_INFO: Record<CountScenario, ScenarioInfo> = {
     measures: '100 parent updates with a squareStyles object built inline: ten entries (three highlights, six move dots and a hover outline) with the same content on every update.',
     why: 'Stock and the opt builds pass squareStyles through a context every square reads, so a new object re-renders every square. handlers gives each square its own entry, which is a new object on each update. e12726c keeps entries whose styles are equal.',
     lookFor: 'Stock, opt and opt-reviewed: every square on each update. handlers: the ten styled squares on each update. handlers-reviewed and fixed: no squares.',
-    fixedIn: 'handlers-reviewed (e12726c, branch perf/stable-callbacks-styles).',
+    fixedIn: 'handlers-reviewed (e12726c, branch perf/stable-callbacks-styles-reviewed).',
   },
   P13: {
     measures: '100 parent updates with a canDragPiece made once that reads a lock from a ref. The lock flips every 10 updates without a position change; after each flip the run checks that every piece\'s aria-disabled matches the lock.',
