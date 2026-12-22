@@ -1,10 +1,9 @@
-import { BOARD_SIZES, type BenchResults, type BenchRow, type BenchVariant } from './bench.ts';
+import { BUILDS } from '../builds.ts';
+import { BOARD_SIZES, VARIANTS, type BenchResults, type BenchRow, type BenchVariant } from './bench.ts';
 
-export const VARIANT_LABELS: Record<BenchVariant, string> = {
-  stock: 'Stock',
-  optimized: 'Split context',
-  handlers: 'Split context + handlers and styles',
-};
+export const VARIANT_LABELS = Object.fromEntries(
+  VARIANTS.map((variant) => [variant, BUILDS[variant].label]),
+) as Record<BenchVariant, string>;
 
 export const RESULT_COLUMNS = [
   'Scenario',
@@ -51,7 +50,7 @@ export function boardBenchReport(results: BenchResults): string {
 }
 
 /** Every other scenario gets a tinted band in the results table, so the rows of one scenario read as a group. */
-export function scenarioBands(rows: readonly BenchRow[]): { isAlternate: boolean; isFirst: boolean }[] {
+export function scenarioBands(rows: readonly { scenario: string }[]): { isAlternate: boolean; isFirst: boolean }[] {
   let group = -1;
   return rows.map((row, index) => {
     const isFirst = index === 0 || rows[index - 1]?.scenario !== row.scenario;

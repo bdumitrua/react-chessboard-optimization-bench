@@ -26,8 +26,11 @@ const SCENARIO_DETAILS: Record<BenchScenario, { what: string; checks: string }> 
 
 const BUILD_DETAILS: Record<BenchVariant, string> = {
   stock: 'react-chessboard 5.12.4 from npm.',
-  optimized: 'Splits board context and memoizes squares so square and piece rendering follows changes to their own inputs.',
-  handlers: 'Also stabilizes callbacks passed to the board and updates squareStyles only on squares whose styles changed.',
+  optimized: 'Splits board context and memoizes squares so square and piece rendering follows changes to their own inputs. As first proposed, before review.',
+  handlers: 'Also stabilizes callbacks passed to the board and updates squareStyles only on squares whose styles changed. Before review.',
+  optimizedReviewed: 'The split context change after review.',
+  handlersReviewed: 'Both changes after review.',
+  simple: 'A smaller alternative to both changes in one branch: a structurally shared context, a store for handlers and drag permission, and squares that get their own data as props.',
 };
 
 const METRICS = [
@@ -42,9 +45,9 @@ export default function BoardBenchGuide() {
     <details className="guide">
       <summary>What the benchmark measures</summary>
       <p>
-        The 8×8 board runs all three builds. The 16×16 board compares stock and the full optimization to show how
-        the cost scales from 64 to 256 squares. Each scenario runs three times per build. The starting build rotates
-        each repeat to reduce the effect of warming up the device.
+        The 8×8 board runs all five builds unless you choose fewer. The 16×16 board compares stock and the full
+        optimization, before and after review, to show how the cost scales from 64 to 256 squares. Each scenario runs
+        three times per build. The starting build rotates each repeat to reduce the effect of warming up the device.
       </p>
       <section>
         <h2>Scenarios</h2>

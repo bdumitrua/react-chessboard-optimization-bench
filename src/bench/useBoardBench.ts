@@ -7,11 +7,14 @@ import {
   DRAG_REPEATS,
   REPEATS,
   SCENARIOS,
+  VARIANTS,
   type BenchFrame,
   type BenchResults,
   type BenchScenario,
   type BenchTrial,
+  type BenchVariant,
   type BoardSize,
+  defaultVariants,
   dragPositionFor,
   framesFor,
   mergeRow,
@@ -35,6 +38,10 @@ export function useBoardBench() {
   const [runState, setRunState] = useState<RunState>('idle');
   const [size, setSize] = useState<BoardSize>(8);
   const [selected, setSelected] = useState<readonly BenchScenario[]>(SCENARIOS);
+  const [builds, setBuilds] = useState<Record<BoardSize, readonly BenchVariant[]>>({
+    8: defaultVariants(8),
+    16: defaultVariants(16),
+  });
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'error'>('idle');
   const isRunning = runState === 'running' || runState === 'stopping';
 
@@ -93,6 +100,14 @@ export function useBoardBench() {
     setSelected((current) => SCENARIOS.filter((item) => item === scenario ? !current.includes(item) : current.includes(item)));
   }
 
+  // Each board size keeps its own choice of builds.
+  function toggleBuild(variant: BenchVariant) {
+    setBuilds((current) => ({
+      ...current,
+      [size]: VARIANTS.filter((item) => (item === variant ? !current[size].includes(item) : current[size].includes(item))),
+    }));
+  }
+
   async function start() {
     const controller = new AbortController();
     stopRequest.current = controller;
@@ -105,6 +120,7 @@ export function useBoardBench() {
       (trial) => measure(trial, size, controller.signal),
       (row) => setResults((current) => ({ ...current, [size]: mergeRow(current[size], row) })),
       size,
+      builds[size],
     );
     stopRequest.current = null;
     if (!root.current) return;
@@ -151,8 +167,8 @@ export function useBoardBench() {
 
   return {
     root, board, frame, results, isRunning, start, stop, selected, toggleScenario, size, setSize, copyStatus,
-    copyReport, runStatus, parentCounter,
-    canRun: !isRunning && selected.length > 0,
+    copyReport, runStatus, parentCounter, builds: builds[size], toggleBuild,
+    canRun: !isRunning && selected.length > 0 && builds[size].length > 0,
     canStop: runState === 'running',
     canCopy: !isRunning && (results[8].length > 0 || results[16].length > 0),
     missingLongFrames: [...results[8], ...results[16]].some(({ longFrames }) => longFrames === null),

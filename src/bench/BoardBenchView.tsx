@@ -1,7 +1,9 @@
 import BenchBoard from './BenchBoard.tsx';
 import BoardBenchGuide from './BoardBenchGuide.tsx';
 import BoardBenchResults from './BoardBenchResults.tsx';
-import { BOARD_SIZES, SCENARIOS, type BenchScenario } from './bench.ts';
+import { commitLabel } from '../builds.ts';
+import { BOARD_SIZES, SCENARIOS, VARIANTS, type BenchScenario } from './bench.ts';
+import { VARIANT_LABELS } from './report.ts';
 import { useBoardBench } from './useBoardBench.ts';
 
 const SCENARIO_LABELS: Record<BenchScenario, string> = {
@@ -15,7 +17,7 @@ const SCENARIO_LABELS: Record<BenchScenario, string> = {
 export default function BoardBenchView() {
   const {
     root, board, frame, results, isRunning, start, stop, selected, toggleScenario, size, setSize, copyStatus,
-    copyReport, runStatus, parentCounter, canRun, canStop, canCopy, missingLongFrames,
+    copyReport, runStatus, parentCounter, builds, toggleBuild, canRun, canStop, canCopy, missingLongFrames,
   } = useBoardBench();
 
   return (
@@ -23,7 +25,7 @@ export default function BoardBenchView() {
       <header className="page-header">
         <a href="../">Overview</a>
         <h1>Browser benchmark</h1>
-        <p>Each scenario runs three times on each build. Keep this tab visible until the run finishes.</p>
+        <p>Each scenario runs three times on each chosen build. Keep this tab visible until the run finishes.</p>
         {import.meta.env.DEV && (
           <p className="notice">Development mode. Use the production build to compare performance.</p>
         )}
@@ -41,6 +43,15 @@ export default function BoardBenchView() {
                 </label>
               ))}
             </div>
+          </fieldset>
+          <fieldset disabled={isRunning}>
+            <legend>Builds</legend>
+            {VARIANTS.map((variant) => (
+              <label key={variant} className="scenario">
+                <input type="checkbox" checked={builds.includes(variant)} onChange={() => toggleBuild(variant)} />
+                <span>{VARIANT_LABELS[variant]} · {commitLabel(variant)}</span>
+              </label>
+            ))}
           </fieldset>
           <fieldset disabled={isRunning}>
             <legend>Scenarios</legend>

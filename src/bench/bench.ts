@@ -4,7 +4,8 @@ import type { PositionDataType } from 'react-chessboard-stock';
 
 export const BOARD_SIZES = [8, 16] as const;
 export const SCENARIOS = ['S1', 'S2', 'S3', 'S4', 'S5'] as const;
-export const VARIANTS = ['stock', 'optimized', 'handlers'] as const;
+/** The builds the browser benchmark can compare: stock and both changes, before and after review. */
+export const VARIANTS = ['stock', 'optimized', 'handlers', 'optimizedReviewed', 'handlersReviewed', 'simple'] as const;
 export const REPEATS = 3;
 
 export type BoardSize = (typeof BOARD_SIZES)[number];
@@ -98,6 +99,14 @@ export function framesFor(scenario: Exclude<BenchScenario, 'S5'>, size: BoardSiz
 
 export type BenchResults = Record<BoardSize, BenchRow[]>;
 
+/**
+ * The builds a run compares unless the page picks others: all five on 8×8; on 16×16, stock and the full optimization
+ * before and after review, to show how the cost scales with the number of squares.
+ */
+export function defaultVariants(size: BoardSize): readonly BenchVariant[] {
+  return size === 16 ? ['stock', 'handlers', 'handlersReviewed'] : VARIANTS;
+}
+
 function rowOrder({ scenario, variant }: BenchRow): number {
   return SCENARIOS.indexOf(scenario) * VARIANTS.length + VARIANTS.indexOf(variant);
 }
@@ -122,26 +131,27 @@ export function summarizeTimes(times: readonly number[]): Summary {
 
 /**
  * Finish one scenario at a time, alternating builds so each has the same number of samples. Each repeat starts one
- * build later (A B C, B C A, C A B): on a phone that heats up, a fixed order made the last builds slower.
+ * build later (A B C, B C A, C A B): on a phone that heats up, a fixed order made the last builds slower. Builds run
+ * in the order given.
  */
 export async function runBenchmark(
   scenarios: readonly BenchScenario[],
   measure: (trial: BenchTrial) => Promise<BenchSample>,
   onRow: (row: BenchRow) => void,
   size: BoardSize = 8,
+  variants: readonly BenchVariant[] = defaultVariants(size),
 ): Promise<string | null> {
-  const variants: readonly BenchVariant[] = size === 16 ? ['stock', 'handlers'] : VARIANTS;
   for (const scenario of scenarios) {
-    const samples: Record<BenchVariant, BenchSample[]> = { stock: [], optimized: [], handlers: [] };
+    const samples = new Map<BenchVariant, BenchSample[]>(variants.map((variant) => [variant, []]));
     try {
       for (let repeat = 1; repeat <= REPEATS; repeat += 1) {
         const shift = (repeat - 1) % variants.length;
         for (const variant of [...variants.slice(shift), ...variants.slice(0, shift)]) {
-          samples[variant].push(await measure({ scenario, variant, repeat }));
+          samples.get(variant)?.push(await measure({ scenario, variant, repeat }));
         }
       }
       for (const variant of variants) {
-        const finished = samples[variant];
+        const finished = samples.get(variant) ?? [];
         const work = summarizeTimes(finished.flatMap(({ workTimes }) => workTimes));
         const { median: frameMedian } = summarizeTimes(finished.flatMap(({ frameTimes }) => frameTimes));
         const longFrames = finished.reduce<number | null>(

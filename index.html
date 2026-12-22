@@ -10,7 +10,7 @@
     <main class="page home">
       <header class="page-header">
         <h1>React Chessboard Performance</h1>
-        <p>Compare react-chessboard 5.12.4 from npm with two successive performance changes from the fork.</p>
+        <p>Compare react-chessboard 5.12.4 from npm with two successive performance changes from the fork, before and after review.</p>
       </header>
       <nav aria-label="Benchmarks">
         <ul class="destinations">
@@ -20,6 +20,14 @@
               <p>Measure work time, frame time, and long frames on 8×8 and 16×16 boards.</p>
             </div>
             <a class="control" href="./bench/">Open benchmark</a>
+          </li>
+          <li class="panel">
+            <h2><a href="./counts/">Render counts</a></h2>
+            <p>Count which components render in each step (squares, pieces, arrows, spare pieces, drag wrappers) across all builds.</p>
+          </li>
+          <li class="panel">
+            <h2><a href="./bugs/">Bugs</a></h2>
+            <p>One page per bug found while reviewing, with the boards side by side, steps to follow by hand and scripted runs, plus every review finding.</p>
           </li>
           <li class="panel">
             <h2><a href="./storybook-stock/">Stock Storybook</a></h2>
