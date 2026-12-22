@@ -1,7 +1,7 @@
 import type { BuildId } from '../builds.ts';
 
 /** Bugs on main from the most to the least severe, then our own regressions. */
-export const BUG_IDS = ['B4', 'B11', 'B2', 'B9', 'B10', 'B8', 'B5', 'B12', 'B3', 'B1', 'R1', 'R2'] as const;
+export const BUG_IDS = ['B4', 'B11', 'B2', 'B9', 'B10', 'B1', 'B8', 'B5', 'B12', 'B3', 'R1', 'R2'] as const;
 export type BugId = (typeof BUG_IDS)[number];
 
 export type SeverityLevel = 'high' | 'medium' | 'low';
@@ -270,6 +270,42 @@ export const BUGS: Bug[] = [
     builds: STOCK_AND_FIXED,
   },
   {
+    id: 'B1',
+    slug: 'b1',
+    title: 'Moves past row 9 slide the wrong way',
+    severity: {
+      level: 'medium',
+      why: 'Only boards with more than 9 rows, as some chess variants use; on those, moves and promotions look broken.',
+    },
+    summary:
+      'On boards with more than 9 rows, a piece moving to row 10 or beyond slides the wrong way, and a pawn promoting there does not slide at all.',
+    tryIt: ['Press Move the rook a9 → a10 under each board.', 'Then press Promote the pawn c9 → c10.'],
+    see: {
+      stock: 'The rook slides down toward a1, then jumps up to a10. The pawn stands still, then turns into a queen.',
+      fixed: 'The rook slides one square up. The pawn slides to c10, then turns into a queen.',
+    },
+    status: 'Confirmed in a browser.',
+    problem:
+      'On boards with more than 9 ranks, a move to or from rank 10 or higher slides toward the wrong square: a rook moving from a9 to a10 slides eight squares down, then jumps to a10. A pawn promoting on rank 10 is not recognized as a promotion: it does not slide, and the queen appears only when the move time has passed.',
+    cause:
+      'Piece.tsx computes the slide offset from Number(sourceSquare[1]) - Number(targetSquare[1]), one character of each rank, so a10 counts as rank 1. pawnPromotesAtSquares in utils.ts reads the rank the same way.',
+    steps: [
+      'Press Move the rook a9 → a10 under the stock board. The page sets a position with the rook on a10; moves take 1.5 s.',
+      'Watch the rook: it slides down toward a1, then jumps to a10.',
+      'Press Promote the pawn c9 → c10. Nothing moves for 1.5 s, then the pawn turns into a queen on c10 without a slide.',
+    ],
+    lookFor: {
+      stock: 'The result line reads "First slide: wR a9 → a1" for the rook and "none" for the promotion.',
+      fixed: 'The rook slides one square up ("wR a9 → a10"), and the pawn slides to c10 before it turns into a queen.',
+    },
+    fix: 'Branch fix/multi-digit-ranks-min (599f350), in the fixed build.',
+    code: [
+      'src/Piece.tsx: Number(sourceSquare[1]) - Number(targetSquare[1]) in the slide offset',
+      'src/utils.ts: pawnPromotesAtSquares reads pawnSquare[1] and promotionSquare[1]',
+    ],
+    builds: STOCK_AND_FIXED,
+  },
+  {
     id: 'B8',
     slug: 'b8',
     title: 'Castling during the opponent\'s move undoes that move for a moment',
@@ -427,42 +463,6 @@ export const BUGS: Bug[] = [
     code: [
       'src/ChessboardProvider.tsx, clearArrows: setInternalArrows([]) without checking for arrows',
       'src/Square.tsx, onMouseDown: calls clearArrows on every left button press',
-    ],
-    builds: STOCK_AND_FIXED,
-  },
-  {
-    id: 'B1',
-    slug: 'b1',
-    title: 'Moves past row 9 slide the wrong way',
-    severity: {
-      level: 'low',
-      why: 'Only boards with more than 9 rows, as some chess variants use; on those, moves and promotions look broken.',
-    },
-    summary:
-      'On boards with more than 9 rows, a piece moving to row 10 or beyond slides the wrong way, and a pawn promoting there does not slide at all.',
-    tryIt: ['Press Move the rook a9 → a10 under each board.', 'Then press Promote the pawn c9 → c10.'],
-    see: {
-      stock: 'The rook slides down toward a1, then jumps up to a10. The pawn stands still, then turns into a queen.',
-      fixed: 'The rook slides one square up. The pawn slides to c10, then turns into a queen.',
-    },
-    status: 'Confirmed in a browser.',
-    problem:
-      'On boards with more than 9 ranks, a move to or from rank 10 or higher slides toward the wrong square: a rook moving from a9 to a10 slides eight squares down, then jumps to a10. A pawn promoting on rank 10 is not recognized as a promotion: it does not slide, and the queen appears only when the move time has passed.',
-    cause:
-      'Piece.tsx computes the slide offset from Number(sourceSquare[1]) - Number(targetSquare[1]), one character of each rank, so a10 counts as rank 1. pawnPromotesAtSquares in utils.ts reads the rank the same way.',
-    steps: [
-      'Press Move the rook a9 → a10 under the stock board. The page sets a position with the rook on a10; moves take 1.5 s.',
-      'Watch the rook: it slides down toward a1, then jumps to a10.',
-      'Press Promote the pawn c9 → c10. Nothing moves for 1.5 s, then the pawn turns into a queen on c10 without a slide.',
-    ],
-    lookFor: {
-      stock: 'The result line reads "First slide: wR a9 → a1" for the rook and "none" for the promotion.',
-      fixed: 'The rook slides one square up ("wR a9 → a10"), and the pawn slides to c10 before it turns into a queen.',
-    },
-    fix: 'Branch fix/multi-digit-ranks-min (599f350), in the fixed build.',
-    code: [
-      'src/Piece.tsx: Number(sourceSquare[1]) - Number(targetSquare[1]) in the slide offset',
-      'src/utils.ts: pawnPromotesAtSquares reads pawnSquare[1] and promotionSquare[1]',
     ],
     builds: STOCK_AND_FIXED,
   },
