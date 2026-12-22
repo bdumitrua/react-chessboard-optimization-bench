@@ -183,7 +183,7 @@ export const COUNT_SCENARIO_INFO: Record<CountScenario, ScenarioInfo> = {
     measures: 'An object position with the start position, created again on every page render with the same content.',
     why: 'The position effect depends on the position by reference (bug B4), so each render runs it: it starts an empty slide, which costs extra board renders.',
     lookFor: 'Every build up to handlers-reviewed: more renders per update than in S2. fixed: the same as S2.',
-    fixedIn: 'fixed (fix/skip-unchanged-position-min, 86525ee).',
+    fixedIn: 'fixed (fix/skip-unchanged-position-min, 3f7e811).',
   },
   P9: {
     measures: 'S1 with a canDragPiece made once (as with useCallback) that reads the side to move from a chess.js game in a ref. After each ply the run checks that exactly the side to move can drag. The Piece images column counts the piece SVGs drawn.',

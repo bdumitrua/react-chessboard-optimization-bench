@@ -102,7 +102,7 @@ export const BUILDS: Record<BuildId, Build> = {
     alias: 'react-chessboard-handlers-reviewed',
     label: 'Split context + handlers and styles, reviewed',
     tag: 'handlers, reviewed',
-    commit: 'e12726c',
+    commit: '8ac3289',
     module: {
       Chessboard: HandlersReviewedChessboard,
       ChessboardProvider: HandlersReviewedProvider,
@@ -113,14 +113,14 @@ export const BUILDS: Record<BuildId, Build> = {
     alias: 'react-chessboard-simple',
     label: 'One-PR alternative',
     tag: 'simple, one PR',
-    commit: '93fbcbc',
+    commit: '968e386',
     module: { Chessboard: SimpleChessboard, ChessboardProvider: SimpleProvider, SparePiece: SimpleSparePiece },
   },
   fixed: {
     alias: 'react-chessboard-fixed',
     label: 'Fixed (local-min)',
     tag: 'fixed (local-min)',
-    commit: '4807f41',
+    commit: '911fccb',
     module: { Chessboard: FixedChessboard, ChessboardProvider: FixedProvider, SparePiece: FixedSparePiece },
   },
 };

@@ -88,7 +88,7 @@ export const BUGS: Bug[] = [
       stock: 'Arrow: "erased by a clock tick". Move: "the pawn jumped to e4 after" about 100 ms "of a 300 ms move".',
       fixed: 'Arrow: "still on the board". Move: "the pawn slid to e4 in" about 300 ms. The log shows onArrowsChange([]) only once, when 1. e4 is played.',
     },
-    fix: 'Branch fix/skip-unchanged-position-min (86525ee): the position effect depends on the pieces only, the sorted squares with their piece types (for a FEN string, its piece placement), so a new object with the same pieces does not run it. In the fixed build.',
+    fix: 'Branch fix/skip-unchanged-position-min (3f7e811): the position effect depends on the pieces only, the sorted squares with their piece types (for a FEN string, its piece placement), so a new object with the same pieces does not run it. In the fixed build.',
     code: [
       'src/ChessboardProvider.tsx, position effect: the dependency list [position], the clearArrowsOnPositionChange branch, and the waitingForAnimationPosition branch that sets the waiting position at once',
     ],

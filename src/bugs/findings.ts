@@ -3,7 +3,7 @@ import type { BugId } from './catalog.ts';
 
 /**
  * One row per finding of the first two review rounds of the fork's PRs #242 and #243 and of the fix branches, and per
- * fixed finding of the third and fourth (the fourth reviewed the one-PR alternative and the fix copies). "opt" and "handlers" are the PR builds as published (0826b8c, 37e6c0c); a commit that was
+ * fixed finding of the third and fourth (the fourth reviewed the one-PR alternative and the fix copies) and of a later check (R12, R13). "opt" and "handlers" are the PR builds as published (0826b8c, 37e6c0c); a commit that was
  * never packed has no live page.
  */
 export type Finding = {
@@ -192,21 +192,21 @@ export const FINDINGS: Finding[] = [
     id: 'R8',
     finding: 'Inside ChessboardProvider, a render of <Chessboard /> without a provider render did not ask canDragPiece again, so a stable predicate that reads a ref, such as a lock, stayed stale until the provider rendered. On main such a render reached every piece.',
     livedIn: 'handlers-reviewed (e12726c, perf/stable-callbacks-styles) and simple before the fourth round (1da6528).',
-    fix: '93fbcbc, perf/board-renders-min: Chessboard makes the pieces ask again after each of its renders. Not fixed in perf/stable-callbacks-styles.',
+    fix: '968e386, perf/board-renders-min: Chessboard makes the pieces ask again after each of its renders. Not fixed in perf/stable-callbacks-styles.',
     demo: 'No demo: it needs a component inside ChessboardProvider that renders <Chessboard /> on its own state, which no page or count scenario has.',
   },
   {
     id: 'R9',
     finding: 'The one-PR alternative compared options part by part with no depth limit, so app data kept in an arrow with a cycle in it overflowed the stack during render and unmounted the board.',
     livedIn: 'simple before the fourth round (1da6528).',
-    fix: '93fbcbc, perf/board-renders-min: values below an option\'s entries (a square\'s style, an arrow, a piece) are compared by identity.',
+    fix: '968e386, perf/board-renders-min: values below an option\'s entries (a square\'s style, an arrow, a piece) are compared by identity.',
     demo: 'No demo: it needs app data with a cycle inside an arrow.',
   },
   {
     id: 'R10',
     finding: 'fix/skip-unchanged-position-min compared object positions through JSON.stringify: the same pieces in another key order counted as a change, a BigInt in a piece threw during render, and a piece\'s own toJSON could hide a promotion. A FEN that changed only its move counters or en passant square still ran the position effect, as on main.',
     livedIn: 'Local commit b7152f0, never packed. The FEN case is also on main and in 00fe5f8, fix/skip-unchanged-position.',
-    fix: '86525ee, fix/skip-unchanged-position-min: the key is the sorted squares with their piece types, or the FEN\'s placement field. 00fe5f8 still runs the effect for such a FEN.',
+    fix: '3f7e811, fix/skip-unchanged-position-min: the key is the sorted squares with their piece types, or the FEN\'s placement field. 00fe5f8 still runs the effect for such a FEN.',
     demo: 'No demo: the fix copies are in no packed build.',
   },
   {
@@ -215,6 +215,20 @@ export const FINDINGS: Finding[] = [
     livedIn: 'Local commit f222521, never packed.',
     fix: '80659a6, fix/animation-timeout-cleanup-min: an empty object is kept, as noPositionDifferences does in the original branch.',
     demo: 'No demo: never packed.',
+  },
+  {
+    id: 'R12',
+    finding: 'A canDragPiece answer was used as returned instead of as true or false. A function that returns a new object each time, such as a match() result or an async function, made React re-render until it threw (error 185), which unmounted the board. In handlers and handlers-reviewed, undefined or null also allowed the drag; main forbids it.',
+    livedIn: 'handlers, and handlers-reviewed (e12726c), simple and fixed before this fix.',
+    fix: '8ac3289, perf/stable-callbacks-styles, and 968e386, perf/board-renders-min: the answer is turned into true or false.',
+    demo: 'No demo: it needs a canDragPiece that does not return a boolean, which the types forbid.',
+  },
+  {
+    id: 'R13',
+    finding: 'fix/skip-unchanged-position-min read the piece type of every key in an object position, so a square set to undefined, such as { e2: undefined, e4: { pieceType: \'wP\' } }, threw during render. main renders such a position with animations off.',
+    livedIn: 'Local commit 86525ee (the earlier version of 3f7e811), in the fixed build before this fix.',
+    fix: '3f7e811, fix/skip-unchanged-position-min: a square without a piece is allowed.',
+    demo: 'No demo: it needs a position with an undefined square, which the types forbid.',
   },
   {
     id: 'P5',
@@ -274,7 +288,7 @@ export const FINDINGS: Finding[] = [
     id: 'D3',
     finding: 'The one-PR alternative\'s docs said a square calls squareRenderer again when any board-wide option changes, and its commit message said new handler functions re-render nothing; they re-render the board and the drag overlay.',
     livedIn: 'simple before the fourth round (1da6528): the fork\'s docs and commit message.',
-    fix: '93fbcbc, perf/board-renders-min: the docs name the options, and the message says no squares or pieces.',
+    fix: '968e386, perf/board-renders-min: the docs name the options, and the message says no squares or pieces.',
     demo: 'No demo: documentation and commit text.',
   },
 ];
