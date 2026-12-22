@@ -530,7 +530,7 @@ export const BUGS: Bug[] = [
       optimized: 'Both scripted taps on e2 log onSquareClick e2 after the drop, and the result line says the touch counted as a drag and a click.',
       optimizedReviewed:
         'Both scripted taps on e2 and a real phone: only the drag, no onSquareClick, as on stock. Before e412fb1 the pointer and touch order still logged onSquareClick.',
-      simple: 'The same as stock: the one-PR alternative keeps main\'s tap detection. Not yet tried on a phone.',
+      simple: 'The same as stock: perf-min keeps main\'s tap detection. Confirmed with a finger on a phone.',
       stock: 'Every tap on e2 is only a drag: onPieceDrag and onPieceDrop, no onSquareClick. onPieceClick never fires for a touch on any board: the square\'s touchend calls preventDefault, which cancels the click.',
     },
     fix: 'Branch perf/split-context-memo-reviewed: e412fb1 (pointerdown capture for a primary touch or pen pointer, so a stylus and a second finger are covered too), on top of 302a271 (touchstart capture). In opt-reviewed and every later build.',
