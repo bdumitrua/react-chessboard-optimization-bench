@@ -152,8 +152,8 @@ export const COUNT_SCENARIO_INFO: Record<CountScenario, ScenarioInfo> = {
   P3: {
     measures: 'S1 with three controlled arrows from a module-level array and a row of six white spare pieces under the board, inside the same ChessboardProvider.',
     why: 'Stock and opt keep the arrows and the dragged piece in the context that changes with every move, so the arrows layer and the spare pieces render on each move (maintainer point M3). 5415da9 splits that context and memoizes the arrows layer.',
-    lookFor: 'Stock, opt and handlers: the arrows layer and the spare pieces on every move. opt-reviewed and later: neither.',
-    fixedIn: 'opt-reviewed (5415da9, branch perf/split-context-memo-reviewed).',
+    lookFor: 'Arrows: on every move in stock, opt and handlers, never in later builds. Spare pieces: the page renders them again with each position, so their wrappers always count; from handlers-reviewed on only the wrappers do (720), and the piece images are not drawn again.',
+    fixedIn: 'opt-reviewed for the arrows (5415da9, branch perf/split-context-memo-reviewed), handlers-reviewed for the spare pieces (branch perf/stable-callbacks-styles-reviewed).',
   },
   P4: {
     measures: 'A new arrows array and a new arrowOptions object on every page render, as in the library\'s AnalysisBoard story.',

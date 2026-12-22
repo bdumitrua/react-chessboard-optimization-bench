@@ -3,7 +3,7 @@ import type { BugId } from './catalog.ts';
 
 /**
  * One row per finding of the first two review rounds of the fork's PRs #242 and #243 and of the fix branches, and per
- * fixed finding of the third and fourth (the fourth reviewed the one-PR alternative and the fix copies) and of a later check (R12, R13). "opt" and "handlers" are the PR builds as published (0826b8c, 37e6c0c); a commit that was
+ * fixed finding of the third and fourth (the fourth reviewed perf-min and the fix copies) and of a later check (R12, R13). "opt" and "handlers" are the PR builds as published (0826b8c, 37e6c0c); a commit that was
  * never packed has no live page.
  */
 export type Finding = {
@@ -197,7 +197,7 @@ export const FINDINGS: Finding[] = [
   },
   {
     id: 'R9',
-    finding: 'The one-PR alternative compared options part by part with no depth limit, so app data kept in an arrow with a cycle in it overflowed the stack during render and unmounted the board.',
+    finding: 'perf-min compared options part by part with no depth limit, so app data kept in an arrow with a cycle in it overflowed the stack during render and unmounted the board.',
     livedIn: 'simple before the fourth round (1da6528).',
     fix: '968e386, perf/board-renders-min: values below an option\'s entries (a square\'s style, an arrow, a piece) are compared by identity.',
     demo: 'No demo: it needs app data with a cycle inside an arrow.',
@@ -286,7 +286,7 @@ export const FINDINGS: Finding[] = [
   },
   {
     id: 'D3',
-    finding: 'The one-PR alternative\'s docs said a square calls squareRenderer again when any board-wide option changes, and its commit message said new handler functions re-render nothing; they re-render the board and the drag overlay.',
+    finding: 'perf-min\'s docs said a square calls squareRenderer again when any board-wide option changes, and its commit message said new handler functions re-render nothing; they re-render the board and the drag overlay.',
     livedIn: 'simple before the fourth round (1da6528): the fork\'s docs and commit message.',
     fix: '968e386, perf/board-renders-min: the docs name the options, and the message says no squares or pieces.',
     demo: 'No demo: documentation and commit text.',
