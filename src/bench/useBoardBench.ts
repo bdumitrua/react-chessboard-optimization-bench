@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import { dragAcrossBoard } from './drag.ts';
+import { withoutRealPointer } from './realPointer.ts';
 import {
   DRAG_PATH,
   DRAG_REPEATS,
@@ -115,11 +116,13 @@ export function useBoardBench() {
     setCopyStatus('idle');
     setRunState('running');
     if (root.current) root.current.scrollIntoView({ block: 'center', behavior: 'instant' });
-    const failure = await runBenchmark(
-      selected,
-      (trial) => measure(trial, size, controller.signal),
-      (row) => setResults((current) => ({ ...current, [size]: mergeRow(current[size], row) })),
-      builds[size],
+    const failure = await withoutRealPointer(() =>
+      runBenchmark(
+        selected,
+        (trial) => measure(trial, size, controller.signal),
+        (row) => setResults((current) => ({ ...current, [size]: mergeRow(current[size], row) })),
+        builds[size],
+      ),
     );
     stopRequest.current = null;
     if (!root.current) return;
@@ -134,8 +137,8 @@ export function useBoardBench() {
     setRunState('done');
   }
 
-  // Also bound to pointerdown: a real click sends pointer events that dnd-kit reads during S5, so the scripted drag
-  // can fail before the click fires. Aborting on pointerdown makes that failure count as a stop.
+  // Also bound to pointerdown: dnd-kit swallows every click while a drag is active, so in the middle of a scripted drag
+  // the click never comes.
   function stop() {
     if (!stopRequest.current || stopRequest.current.signal.aborted) return;
     stopRequest.current.abort();
