@@ -5,6 +5,7 @@ import type { ChessboardOptions } from 'react-chessboard-stock';
 
 import { DRAG_PATH, DROP_POSITION, type BenchFrame } from '../bench/bench.ts';
 import { dragAcrossBoard } from '../bench/drag.ts';
+import { withoutRealPointer } from '../bench/realPointer.ts';
 import { afterPaint } from '../bench/paint.ts';
 import { copyText } from '../bench/clipboard.ts';
 import { readDragStates } from '../board/probe.ts';
@@ -219,7 +220,7 @@ export function useCountsRun() {
     setCopyStatus('idle');
     setRunState('running');
     root.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
-    const failure = await runAll(controller.signal);
+    const failure = await withoutRealPointer(() => runAll(controller.signal));
     stopRequest.current = null;
     if (!root.current) return;
     // Unmount the board so a drag cut off halfway does not stay active.

@@ -2,6 +2,7 @@ import { flushSync } from 'react-dom';
 
 import { DRAG_PATH } from './bench.ts';
 import { afterPaint } from './paint.ts';
+import { withoutRealPointer } from './realPointer.ts';
 
 type Point = { x: number; y: number };
 type Phase = 'down' | 'move' | 'up';
@@ -88,7 +89,11 @@ export async function dragAlong(root: HTMLElement, path: readonly string[], step
 }
 
 /** Drag an element, such as a spare piece next to the board, over the squares and drop it on the last one. */
-export async function dragFrom(root: HTMLElement, handle: Element, squares: readonly string[], step: Step): Promise<string> {
+export function dragFrom(root: HTMLElement, handle: Element, squares: readonly string[], step: Step): Promise<string> {
+  return withoutRealPointer(() => runDrag(root, handle, squares, step));
+}
+
+async function runDrag(root: HTMLElement, handle: Element, squares: readonly string[], step: Step): Promise<string> {
   const targets = squares.map((square) => {
     const cell = root.querySelector(`[data-square="${square}"]`);
     if (!cell) throw new Error(`Square ${square} was not found`);
